@@ -1,0 +1,2 @@
+# Normalizar line endings para que Biome no vuelva a fallar por CRLF en Windows.
+* text=auto eol=lf

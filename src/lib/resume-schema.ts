@@ -1,194 +1,342 @@
 import { z } from "zod";
 import type { ResumeData } from "@/lib/types";
-import { reactToString } from "@/lib/types";
 
 /**
- * Esquema Zod de `ResumeData` pensado para carga de datos por JSON.
- * - Casi todo es opcional con defaults: un JSON incompleto se completa, no se rechaza.
- * - `name` es lo único obligatorio: un CV sin nombre indica JSON equivocado.
- * - `summary` y `description` se validan como string (el JSON puro no lleva JSX).
+ * Esquema único de datos del CV. Se usa en el formulario, en el guardado a
+ * Supabase y como contrato de salida de la IA. Todo campo es texto plano para
+ * que el dato sea portable (JSON, Postgres, PDF, IA).
  */
 
-const iconTypeSchema = z.enum([
-   "github",
-   "linkedin",
-   "x",
-   "globe",
-   "mail",
-   "phone",
-]);
+const MAX_TEXT = 2000;
+const MAX_AVATAR = 2_000_000; // data URL de una imagen chica
+
+const text = (max = MAX_TEXT) =>
+  z.string().max(max, `Máximo ${max} caracteres`).default("");
+
+const optionalUrl = z
+  .string()
+  .trim()
+  .max(500, "La dirección es demasiado larga")
+  .refine(
+    (value) => value === "" || /^https?:\/\/\S+/i.test(value),
+    "Escribí una dirección que empiece con https://"
+  );
+
+const optionalEmail = z
+  .string()
+  .trim()
+  .max(200, "El correo es demasiado largo")
+  .refine(
+    (value) => value === "" || z.email().safeParse(value).success,
+    "Revisá el formato del correo (ej: nombre@correo.com)"
+  );
 
 const linkGeneralSchema = z.object({
-   name: z.string().default(""),
-   url: z.string().default(""),
-   label: z.string().default(""),
+  name: text(100),
+  url: optionalUrl,
+  label: text(150),
 });
 
-const linkWithIconSchema = linkGeneralSchema.extend({
-   icon: iconTypeSchema.optional(),
-});
+const iconTypeSchema = z.enum([
+  "github",
+  "linkedin",
+  "x",
+  "globe",
+  "mail",
+  "phone",
+]);
 
-export const resumeJsonSchema = z.object({
-   name: z.string(),
-   initials: z.string().default(""),
-   location: z.string().default(""),
-   locationLink: z.string().default(""),
-   about: z.string().default(""),
-   summary: z.string().default(""),
-   avatarUrl: z.string().default(""),
-   personalWebsiteUrl: linkGeneralSchema.nullable().default(null),
-   contact: z
-      .object({
-         email: z.string().default(""),
-         tel: z.string().default(""),
-         social: z.array(linkWithIconSchema).default([]),
+const avatarSchema = z
+  .string()
+  .max(MAX_AVATAR, "La imagen es demasiado grande (máximo ~1,5 MB)")
+  .refine(
+    (value) =>
+      value === "" ||
+      /^https?:\/\/\S+/i.test(value) ||
+      /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(
+        value
+      ),
+    "La foto debe ser una imagen (PNG, JPG, WebP o GIF)"
+  );
+
+export const resumeSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Escribí tu nombre (al menos 2 caracteres)")
+    .max(100, "Máximo 100 caracteres"),
+  initials: text(4),
+  location: text(150),
+  locationLink: optionalUrl,
+  about: text(200),
+  summary: text(4000),
+  avatarUrl: avatarSchema.default(""),
+  personalWebsiteUrl: linkGeneralSchema.nullable().default(null),
+  contact: z
+    .object({
+      email: optionalEmail,
+      tel: text(50),
+      social: z
+        .array(
+          linkGeneralSchema.extend({
+            icon: iconTypeSchema.optional(),
+          })
+        )
+        .max(10, "Máximo 10 enlaces")
+        .default([]),
+    })
+    .default({ email: "", tel: "", social: [] }),
+  education: z
+    .array(
+      z.object({
+        school: text(150),
+        degree: text(1000),
+        start: text(50),
+        end: text(50),
       })
-      .default({ email: "", tel: "", social: [] }),
-   education: z
-      .array(
-         z.object({
-            school: z.string().default(""),
-            degree: z.string().default(""),
-            start: z.string().default(""),
-            end: z.string().default(""),
-         }),
-      )
-      .default([]),
-   courses: z
-      .array(
-         z.object({
-            name: z.string().default(""),
-            start: z.string().default(""),
-            end: z.string().default(""),
-         }),
-      )
-      .default([]),
-   languages: z
-      .array(
-         z.object({
-            name: z.string().default(""),
-            level: z.string().default(""),
-         }),
-      )
-      .default([]),
-   work: z
-      .array(
-         z.object({
-            company: z.string().default(""),
-            link: z.string().default(""),
-            badges: z.array(z.string()).default([]),
-            title: z.string().default(""),
-            start: z.string().default(""),
-            end: z.string().nullable().default(null),
-            description: z.string().default(""),
-            highlights: z.array(z.string()).optional(),
-         }),
-      )
-      .default([]),
-   skills: z.array(z.string()).default([]),
-   projects: z
-      .array(
-         z.object({
-            title: z.string().default(""),
-            techStack: z.array(z.string()).default([]),
-            description: z.string().default(""),
-            link: z
-               .object({
-                  label: z.string().default(""),
-                  href: z.string().default(""),
-               })
-               .optional(),
-         }),
-      )
-      .default([]),
+    )
+    .max(20)
+    .default([]),
+  courses: z
+    .array(
+      z.object({
+        name: text(200),
+        start: text(50),
+        end: text(50),
+      })
+    )
+    .max(30)
+    .default([]),
+  languages: z
+    .array(
+      z.object({
+        name: text(80),
+        level: text(80),
+      })
+    )
+    .max(15)
+    .default([]),
+  work: z
+    .array(
+      z.object({
+        company: text(150),
+        link: optionalUrl,
+        badges: z.array(text(60)).max(12).default([]),
+        title: text(150),
+        start: text(50),
+        end: z.string().max(50).nullable().default(null),
+        description: text(4000),
+        highlights: z.array(text(1000)).max(12).optional(),
+      })
+    )
+    .max(20)
+    .default([]),
+  skills: z.array(text(60)).max(60).default([]),
+  projects: z
+    .array(
+      z.object({
+        title: text(150),
+        techStack: z.array(text(60)).max(20).default([]),
+        description: text(2000),
+        link: z
+          .object({
+            label: text(150),
+            href: optionalUrl,
+          })
+          .optional(),
+      })
+    )
+    .max(20)
+    .default([]),
 });
+
+/**
+ * Esquema simple para la IA (sin refinements/max complejos) para evitar
+ * errores de "schema too complex" en structured output.
+ */
+const looseText = z.string().optional().default("");
+const looseUrl = z.string().optional().default("");
+const looseLink = z.object({
+  name: looseText,
+  url: looseUrl,
+  label: looseText,
+});
+
+export const resumeAiSchema = z.object({
+  name: looseText,
+  initials: looseText,
+  location: looseText,
+  locationLink: looseUrl,
+  about: looseText,
+  summary: looseText,
+  avatarUrl: looseText,
+  personalWebsiteUrl: looseLink.nullable().optional().default(null),
+  contact: z
+    .object({
+      email: looseText,
+      tel: looseText,
+      social: z
+        .array(
+          looseLink.extend({
+            icon: z
+              .enum(["github", "linkedin", "x", "globe", "mail", "phone"])
+              .optional(),
+          })
+        )
+        .optional()
+        .default([]),
+    })
+    .optional()
+    .default({ email: "", tel: "", social: [] }),
+  education: z
+    .array(
+      z.object({
+        school: looseText,
+        degree: looseText,
+        start: looseText,
+        end: looseText,
+      })
+    )
+    .optional()
+    .default([]),
+  courses: z
+    .array(z.object({ name: looseText, start: looseText, end: looseText }))
+    .optional()
+    .default([]),
+  languages: z
+    .array(z.object({ name: looseText, level: looseText }))
+    .optional()
+    .default([]),
+  work: z
+    .array(
+      z.object({
+        company: looseText,
+        link: looseUrl,
+        badges: z.array(z.string()).optional().default([]),
+        title: looseText,
+        start: looseText,
+        end: z.string().nullable().optional().default(null),
+        description: looseText,
+        highlights: z.array(z.string()).optional().default([]),
+      })
+    )
+    .optional()
+    .default([]),
+  skills: z.array(z.string()).optional().default([]),
+  projects: z
+    .array(
+      z.object({
+        title: looseText,
+        techStack: z.array(z.string()).optional().default([]),
+        description: looseText,
+        link: z.object({ label: looseText, href: looseUrl }).optional(),
+      })
+    )
+    .optional()
+    .default([]),
+});
+
+export type ResumeInput = z.infer<typeof resumeSchema>;
 
 export type ParseResult =
-   | { ok: true; data: ResumeData }
-   | { ok: false; error: string };
+  { ok: true; data: ResumeData } | { ok: false; error: string };
 
-/** Busca un valor en el JSON crudo siguiendo un path (para distinguir "falta" de "tipo mal"). */
-function getFieldByPath(obj: unknown, path: PropertyKey[]): unknown {
-   let current: unknown = obj;
-   for (const key of path) {
-      if (current === null || typeof current !== "object") return undefined;
-      current = (current as Record<PropertyKey, unknown>)[key];
-   }
-   return current;
-}
-
-/**
- * Parsea y valida un JSON de datos del CV.
- * Devuelve los errores en lenguaje humano, nunca un stack trace.
- */
+/** Parsea un JSON de CV con mensajes en español, nunca stack traces. */
 export function parseResumeJson(text: string): ParseResult {
-   let raw: unknown;
+  let raw: unknown;
 
-   try {
-      raw = JSON.parse(text);
-   } catch {
-      return {
-         ok: false,
-         error:
-            "El JSON no está bien formado. Revisá que no falte una llave «}», una coma o una comilla.",
-      };
-   }
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return {
+      ok: false,
+      error:
+        "El JSON no está bien formado. Revisá que no falte una llave «}», una coma o una comilla.",
+    };
+  }
 
-   const result = resumeJsonSchema.safeParse(raw);
-
-   if (!result.success) {
-      const issue = result.error.issues[0];
-      const field = issue.path.length > 0 ? issue.path.join(".") : "inicio";
-
-      if (issue.code === "invalid_type") {
-         if (issue.path.length === 0) {
-            return {
-               ok: false,
-               error:
-                  "Debés pegar un objeto JSON, o sea un texto que empiece con «{» y termine con «}».",
-            };
-         }
-
-         if (issue.input === undefined && getFieldByPath(raw, issue.path) === undefined) {
-            return { ok: false, error: `Falta el campo «${field}».` };
-         }
-
-         const expected: Record<string, string> = {
-            array: "una lista",
-            string: "un texto",
-            object: "un objeto",
-            number: "un número",
-         };
-
-         return {
-            ok: false,
-            error: `El campo «${field}» tiene el tipo incorrecto: debe ser ${
-               expected[String(issue.expected)] ?? issue.expected
-            }.`,
-         };
-      }
-
-      return { ok: false, error: `Problema en «${field}»: ${issue.message}` };
-   }
-
-   return { ok: true, data: result.data as ResumeData };
+  return validateResumeObject(raw);
 }
 
-/**
- * Convierte los datos del CV a un JSON string (listo para copiar y pegar
- * a una IA). `summary` y `description` pasan a string vía `reactToString`.
- * Si la foto es una imagen subida (data URL), se omite: solo haría un JSON gigante.
- */
-export function resumeToJson(data: ResumeData): string {
-   const plain = {
-      ...data,
-      avatarUrl: data.avatarUrl.startsWith("data:") ? "" : data.avatarUrl,
-      summary: reactToString(data.summary),
-      work: data.work.map((job) => ({
-         ...job,
-         description: reactToString(job.description),
-      })),
-   };
+export function validateResumeObject(raw: unknown): ParseResult {
+  const result = resumeSchema.safeParse(raw);
 
-   return JSON.stringify(plain, null, 2);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    const field = issue.path.length > 0 ? issue.path.join(".") : "inicio";
+    return { ok: false, error: `Revisá «${field}»: ${issue.message}` };
+  }
+
+  return { ok: true, data: result.data as ResumeData };
+}
+
+/** Serializa el CV a JSON (para exportar o pasarlo a una IA). */
+export function resumeToJson(data: ResumeData): string {
+  return JSON.stringify(data, null, 2);
+}
+
+/** Texto legible del CV, útil para exportar o para una IA. */
+export function resumeToText(data: ResumeData): string {
+  const lines: string[] = [
+    data.name,
+    data.about,
+    [data.location, data.contact.email, data.contact.tel]
+      .filter(Boolean)
+      .join(" | "),
+    ...data.contact.social.map((s) => `${s.name}: ${s.url}`),
+    "",
+    "Sobre mí",
+    data.summary,
+    "",
+    "Experiencia",
+    ...data.work.flatMap((job) => [
+      `${job.title} en ${job.company} (${job.start} - ${job.end ?? "actualidad"})`,
+      job.description,
+      ...(job.highlights ?? []),
+    ]),
+    "",
+    "Formación",
+    ...data.education.map(
+      (e) => `${e.degree} - ${e.school} (${e.start} - ${e.end})`
+    ),
+    "",
+    "Proyectos",
+    ...data.projects.map((p) => `${p.title}: ${p.description}`),
+    "",
+    "Habilidades",
+    data.skills.join(", "),
+    "",
+    "Cursos",
+    ...data.courses.map((c) => `${c.name} (${c.start} - ${c.end})`),
+    "",
+    "Idiomas",
+    ...data.languages.map((l) => `${l.name}: ${l.level}`),
+  ];
+
+  return lines
+    .filter((line) => line !== undefined)
+    .join("\n")
+    .trim();
+}
+
+/** Completa campos derivados y limpia datos antes de guardar. */
+export function normalizeResume(data: ResumeData): ResumeData {
+  const name = data.name.trim();
+  const initials =
+    data.initials.trim() ||
+    name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word[0]?.toUpperCase() ?? "")
+      .join("");
+
+  return {
+    ...data,
+    name,
+    initials,
+    work: data.work.map((job) => ({
+      ...job,
+      end: job.end === "" ? null : job.end,
+    })),
+  };
 }

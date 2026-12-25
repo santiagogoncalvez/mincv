@@ -1,265 +1,186 @@
 import { GlobeIcon, MailIcon, MapPinIcon, PhoneIcon } from "lucide-react";
 import { Avatar } from "@/components/avatar";
-import { Button } from "@/components/ui/button";
 import { GitHubIcon, LinkedInIcon } from "@/components/icons";
 import { XIcon } from "@/components/icons/x-icon";
-import type { IconType, LinkGeneralWithIcon, ResumeData } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import type { IconType, ResumeData } from "@/lib/types";
 
-// const formatLink = (str: string) =>
-//    str
-//       .replace("mailto:", "")
-//       .replace("https://www.", "")
-//       .replace("https://", "")
-//       .replace("http://www.", "")
-//       .replace("tel:", "");
-
-// Type-safe icon mapping
 const ICON_MAP: Record<
-   IconType,
-   React.ComponentType<React.SVGProps<SVGSVGElement>>
+  IconType,
+  React.ComponentType<React.SVGProps<SVGSVGElement>>
 > = {
-   github: GitHubIcon,
-   linkedin: LinkedInIcon,
-   x: XIcon,
-   globe: GlobeIcon,
-   mail: MailIcon,
-   phone: PhoneIcon,
-} as const;
+  github: GitHubIcon,
+  linkedin: LinkedInIcon,
+  x: XIcon,
+  globe: GlobeIcon,
+  mail: MailIcon,
+  phone: PhoneIcon,
+};
 
 interface LocationLinkProps {
-   location: string;
-   locationLink: string;
+  location: string;
+  locationLink: string;
 }
 
 function LocationLink({ location, locationLink }: LocationLinkProps) {
-   return (
-      <p className="max-w-md items-center text-pretty  text-xs text-foreground/80">
-         <a
-            className="inline-flex gap-x-1.5 align-baseline leading-none hover:underline"
-            href={locationLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Location: ${location}`}
-         >
-            <MapPinIcon className="size-3" aria-hidden="true" />
-            {location}
-         </a>
-      </p>
-   );
+  if (!location) return null;
+
+  return (
+    <p className="max-w-md items-center text-pretty text-xs text-foreground/80">
+      {locationLink ? (
+        <a
+          className="inline-flex gap-x-1.5 align-baseline leading-none hover:underline"
+          href={locationLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Ubicación: ${location}`}
+        >
+          <MapPinIcon className="size-3" aria-hidden="true" />
+          {location}
+        </a>
+      ) : (
+        <span className="inline-flex gap-x-1.5 align-baseline leading-none">
+          <MapPinIcon className="size-3" aria-hidden="true" />
+          {location}
+        </span>
+      )}
+    </p>
+  );
 }
 
 interface SocialButtonProps {
-   href: string;
-   iconType: IconType | undefined;
-   label: string;
+  href: string;
+  iconType: IconType;
+  label: string;
 }
 
 function SocialButton({ href, iconType, label }: SocialButtonProps) {
-   const IconComponent = iconType ? ICON_MAP[iconType] : null;
+  const IconComponent = ICON_MAP[iconType];
 
-   return (
-      <Button
-         className=" w-fit flex gap-2"
-         variant="link"
-         asChild={true}
-         size={"link"}
+  return (
+    <Button
+      className="flex w-fit gap-2"
+      variant="link"
+      asChild={true}
+      size="link"
+    >
+      <a
+        href={href}
+        aria-label={label}
+        target="_blank"
+        rel="noopener noreferrer"
       >
-         <a
-            href={href}
-            aria-label={label}
-            target="_blank"
-            rel="noopener noreferrer"
-         >
-            {IconComponent && (
-               <IconComponent
-                  className="size-4 text-foreground"
-                  aria-hidden="true"
-               />
-            )}
-            <span className="text-foreground/80">{label}</span>
-         </a>
-      </Button>
-   );
+        <IconComponent className="size-4 text-foreground" aria-hidden="true" />
+        <span className="text-foreground/80">{label}</span>
+      </a>
+    </Button>
+  );
 }
 
-interface ContactButtonsProps {
-   contact: ResumeData["contact"];
-   personalWebsiteUrl?: LinkGeneralWithIcon | null;
+interface ContactLink {
+  href: string;
+  iconType: IconType;
+  label: string;
 }
 
-function ContactButtons({ contact, personalWebsiteUrl }: ContactButtonsProps) {
-   return (
-      <ul
-         className="flex flex-wrap list-none gap-x-4 gap-y-2  text-sm  print:hidden"
-         aria-label="Contact links"
-      >
-         {contact.tel && (
-            <li>
-               <SocialButton
-                  href={`tel:${contact.tel}`}
-                  iconType="phone"
-                  label={contact.tel}
-               />
-            </li>
-         )}
-         {contact.email && (
-            <li>
-               <SocialButton
-                  href={`mailto:${contact.email}`}
-                  iconType="mail"
-                  label={contact.email}
-               />
-            </li>
-         )}
+function buildContactLinks(
+  contact: ResumeData["contact"],
+  personalWebsiteUrl: ResumeData["personalWebsiteUrl"]
+): ContactLink[] {
+  const links: ContactLink[] = [];
 
-         {contact.social.map((social) => (
-            <>
-               {social.name === "LinkedIn" && (
-                  <li key={social.name}>
-                     <SocialButton
-                        href={social.url}
-                        iconType={social.icon}
-                        label={social.label}
-                     />
-                  </li>
-               )}
-            </>
-         ))}
-         {personalWebsiteUrl && (
-            <li>
-               <SocialButton
-                  href={personalWebsiteUrl.url}
-                  iconType="globe"
-                  label={personalWebsiteUrl.label}
-               />
-            </li>
-         )}
-         {contact.social.map((social) => (
-            <>
-               {social.name === "GitHub" && (
-                  <li key={social.name}>
-                     <SocialButton
-                        href={social.url}
-                        iconType={social.icon}
-                        label={social.label}
-                     />
-                  </li>
-               )}
-            </>
-         ))}
-      </ul>
-   );
+  if (contact.tel) {
+    links.push({
+      href: `tel:${contact.tel}`,
+      iconType: "phone",
+      label: contact.tel,
+    });
+  }
+
+  if (contact.email) {
+    links.push({
+      href: `mailto:${contact.email}`,
+      iconType: "mail",
+      label: contact.email,
+    });
+  }
+
+  for (const social of contact.social) {
+    links.push({
+      href: social.url,
+      iconType: social.icon ?? "globe",
+      label: social.label,
+    });
+  }
+
+  if (personalWebsiteUrl) {
+    links.push({
+      href: personalWebsiteUrl.url,
+      iconType: "globe",
+      label: personalWebsiteUrl.label,
+    });
+  }
+
+  return links;
 }
 
-interface PrintContactProps {
-   contact: ResumeData["contact"];
-   personalWebsiteUrl?: LinkGeneralWithIcon | null;
+interface ContactLinksProps {
+  contact: ResumeData["contact"];
+  personalWebsiteUrl: ResumeData["personalWebsiteUrl"];
 }
 
-function PrintContact({ contact, personalWebsiteUrl }: PrintContactProps) {
-   return (
-      <ul
-         className="hidden
-print:flex print:text-[12px] flex-wrap list-none gap-x-4 gap-y-2  text-sm "
-         aria-label="Contact links"
-      >
-         {contact.tel && (
-            <li>
-               <SocialButton
-                  href={`tel:${contact.tel}`}
-                  iconType="phone"
-                  label={contact.tel}
-               />
-            </li>
-         )}
-         {contact.email && (
-            <li>
-               <SocialButton
-                  href={`mailto:${contact.email}`}
-                  iconType="mail"
-                  label={contact.email}
-               />
-            </li>
-         )}
-         {contact.social.map((social) => (
-            <>
-               {social.name === "LinkedIn" && (
-                  <li key={social.name}>
-                     <SocialButton
-                        href={social.url}
-                        iconType={social.icon}
-                        label={social.label}
-                     />
-                  </li>
-               )}
-            </>
-         ))}
-         {personalWebsiteUrl && (
-            <li>
-               <SocialButton
-                  href={personalWebsiteUrl.url}
-                  iconType="globe"
-                  label={personalWebsiteUrl.label}
-               />
-            </li>
-         )}
-         {contact.social.map((social) => (
-            <>
-               {social.name === "GitHub" && (
-                  <li key={social.name}>
-                     <SocialButton
-                        href={social.url}
-                        iconType={social.icon}
-                        label={social.label}
-                     />
-                  </li>
-               )}
-            </>
-         ))}
-      </ul>
-   );
+function ContactLinks({ contact, personalWebsiteUrl }: ContactLinksProps) {
+  const links = buildContactLinks(contact, personalWebsiteUrl);
+
+  return (
+    <ul
+      className="flex list-none flex-wrap gap-x-4 gap-y-2 text-sm print:gap-x-3 print:gap-y-1 print:text-[12px]"
+      aria-label="Enlaces de contacto"
+    >
+      {links.map((link) => (
+        <li key={link.href}>
+          <SocialButton
+            href={link.href}
+            iconType={link.iconType}
+            label={link.label}
+          />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /**
- * Header component displaying personal information and contact details
+ * Header con datos personales y contacto. La misma lista se usa en pantalla y PDF.
  */
 export function Header({ data }: { data: ResumeData }) {
-   return (
-      <header className="flex justify-between">
-         <div className="flex-1 space-y-2">
-            <div className="flex justify-between">
-               <div className="flex-1 space-y-2">
-                  <h1 className="text-2xl font-bold" id="resume-name">
-                     {data.name}
-                  </h1>
-                  <p className="max-w-lg text-pretty  text-sm text-foreground/80 print:text-[12px]">
-                     {data.about}
-                  </p>
+  return (
+    <header className="flex justify-between gap-4">
+      <div className="min-w-0 flex-1 space-y-2">
+        <h1 className="text-2xl font-bold" id="resume-name">
+          {data.name}
+        </h1>
+        <p className="max-w-lg text-pretty text-sm text-foreground/80 print:text-[12px]">
+          {data.about}
+        </p>
 
-                  <LocationLink
-                     location={data.location}
-                     locationLink={data.locationLink}
-                  />
-               </div>
-            </div>
+        <LocationLink
+          location={data.location}
+          locationLink={data.locationLink}
+        />
 
-            <ContactButtons
-               contact={data.contact}
-               personalWebsiteUrl={data.personalWebsiteUrl}
-            />
+        <ContactLinks
+          contact={data.contact}
+          personalWebsiteUrl={data.personalWebsiteUrl}
+        />
+      </div>
 
-            <PrintContact
-               contact={data.contact}
-               personalWebsiteUrl={data.personalWebsiteUrl}
-            />
-         </div>
-
-         <Avatar
-            className="size-28 "
-            src={data.avatarUrl}
-            alt={`${data.name}'s profile picture`}
-            fallback={data.initials}
-         />
-      </header>
-   );
+      <Avatar
+        className="size-28"
+        src={data.avatarUrl}
+        alt={`Foto de perfil de ${data.name}`}
+        fallback={data.initials}
+      />
+    </header>
+  );
 }

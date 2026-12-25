@@ -2,6 +2,8 @@
 
 > Guardado para después. **Nada de esto se toca hasta que Santiago lo pida.**
 > Contexto: el CV está enfocado en PDF, minimalista. Muchas cosas heredadas del repo base (BartoszJarocki/cv).
+>
+> **Actualización 2026-12-23:** todos los puntos de abajo quedaron resueltos o ya no aplican. El upgrade de dependencias se completó y su estado vive en `PLAN-UPGRADE-NEXT.md`.
 
 ## Pendientes identificados (análisis Oct 2026)
 

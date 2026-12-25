@@ -3,18 +3,12 @@ const nextConfig = {
   // Enable React strict mode for better development experience
   reactStrictMode: true,
 
-  // Optimize images
-  images: {
-    domains: ['avatars.githubusercontent.com'],
-    formats: ['image/avif', 'image/webp'],
-    minimumCacheTTL: 60,
+  // El CV guarda la foto como data URL reducida (400x400).
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '3mb',
+    },
   },
-
-  // Compress output
-  compress: true,
-
-  // Enable SWC minification
-  swcMinify: true,
 
   // Headers for security and performance
   async headers() {
@@ -33,10 +27,6 @@ const nextConfig = {
           {
             key: 'X-Frame-Options',
             value: 'SAMEORIGIN'
-          },
-          {
-            key: 'X-XSS-Protection',
-            value: '1; mode=block'
           },
           {
             key: 'Referrer-Policy',
@@ -68,10 +58,6 @@ const nextConfig = {
       }
     ];
   },
-
-
-  // Reduce bundle size by excluding source maps in production
-  productionBrowserSourceMaps: false,
 
   // PoweredByHeader removes the X-Powered-By header
   poweredByHeader: false,
