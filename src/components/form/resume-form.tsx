@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  Download,
   Loader2,
   Plus,
   Trash2,
@@ -1219,30 +1218,5 @@ export function ResumeForm({
         )}
       </div>
     </form>
-  );
-}
-
-/** Botón secundario para descargar el JSON del CV actual. */
-export function DownloadJsonButton({ data }: { data: ResumeData }) {
-  return (
-    <Button
-      type="button"
-      size="sm"
-      variant="outline"
-      onClick={() => {
-        const blob = new Blob([JSON.stringify(data, null, 2)], {
-          type: "application/json",
-        });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "curriculum.json";
-        link.click();
-        URL.revokeObjectURL(url);
-      }}
-    >
-      <Download className="mr-2 size-4" aria-hidden="true" />
-      Descargar JSON
-    </Button>
   );
 }

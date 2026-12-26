@@ -1,15 +1,22 @@
 "use client";
 
-import { FileUp, Loader2, Sparkles, Type } from "lucide-react";
+import {
+  ArrowLeft,
+  Braces,
+  FileUp,
+  Loader2,
+  Sparkles,
+  Type,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/components/ui/field";
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { FieldError } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { parseResumeJson } from "@/lib/resume-schema";
 import type { ResumeData } from "@/lib/types";
@@ -18,13 +25,32 @@ interface ImportPanelProps {
   onApply: (data: Partial<ResumeData>) => void;
 }
 
+type Mode = "file" | "text" | "json";
+
+const MODE_HEADER: Record<Mode, { title: string; description: string }> = {
+  file: {
+    title: "Importar CV",
+    description:
+      "Cargá tu CV desde un archivo, texto o JSON. La IA solo rellena el formulario.",
+  },
+  text: {
+    title: "Pegar texto",
+    description: "La IA convierte tu texto en los datos del formulario.",
+  },
+  json: {
+    title: "Cargar JSON",
+    description: "Cargalo tal cual, sin IA.",
+  },
+};
+
 export function ImportPanel({ onApply }: ImportPanelProps) {
-  const [mode, setMode] = useState<"file" | "text">("file");
+  const [mode, setMode] = useState<Mode>("file");
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const jsonFileRef = useRef<HTMLInputElement>(null);
 
   async function runImport(payload: { text?: string; file?: File }) {
     setError(null);
@@ -52,7 +78,6 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
       onApply(json.data);
       setText("");
       setFileName(null);
-      if (fileRef.current) fileRef.current.value = "";
       toast.success("Datos cargados. Revisá cada sección antes de guardar.");
     } catch {
       setError("No se pudo conectar. Revisá tu conexión e intentá de nuevo.");
@@ -64,7 +89,6 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
   async function handleFileChange(file: File | null) {
     if (!file) return;
     setFileName(file.name);
-    setError(null);
     await runImport({ file });
     if (fileRef.current) fileRef.current.value = "";
   }
@@ -77,13 +101,9 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
     await runImport({ text });
   }
 
-  function handleJsonImport() {
+  function applyJson(raw: string) {
     setError(null);
-    if (!text.trim()) {
-      setError("Pegá un JSON primero.");
-      return;
-    }
-    const result = parseResumeJson(text);
+    const result = parseResumeJson(raw);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -93,10 +113,58 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
     toast.success("JSON cargado en el formulario.");
   }
 
+  function handleJsonPaste() {
+    if (!text.trim()) {
+      setError("Pegá un JSON primero.");
+      return;
+    }
+    applyJson(text);
+  }
+
+  async function handleJsonFile(file: File | null) {
+    if (!file) return;
+    setError(null);
+    try {
+      const raw = await file.text();
+      applyJson(raw);
+    } catch {
+      setError("No se pudo leer el archivo JSON.");
+    } finally {
+      if (jsonFileRef.current) jsonFileRef.current.value = "";
+    }
+  }
+
+  function switchMode(next: Mode) {
+    setMode(next);
+    setText("");
+    setError(null);
+    setFileName(null);
+  }
+
+  const header = MODE_HEADER[mode];
+
   return (
     <div className="space-y-4">
-      {mode === "file" ? (
-        <div className="space-y-3">
+      <DialogHeader>
+        <div className="flex items-center gap-2 pr-8">
+          {mode !== "file" && (
+            <button
+              type="button"
+              onClick={() => switchMode("file")}
+              disabled={loading}
+              aria-label="Volver a subir archivo"
+              className="-ml-1 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+            </button>
+          )}
+          <DialogTitle>{header.title}</DialogTitle>
+        </div>
+        <DialogDescription>{header.description}</DialogDescription>
+      </DialogHeader>
+
+      {mode === "file" && (
+        <div className="space-y-4">
           <input
             ref={fileRef}
             id="import-file"
@@ -139,36 +207,50 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
             </div>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setMode("text")}
-            disabled={loading}
-            className="inline-flex items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50"
-          >
-            <Type className="size-4" aria-hidden="true" />
-            Prefiero pegar el texto
-          </button>
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              ¿No tenés archivo? Importá de otra forma:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => switchMode("text")}
+                disabled={loading}
+              >
+                <Type className="mr-2 size-4" aria-hidden="true" />
+                Pegar texto
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => switchMode("json")}
+                disabled={loading}
+              >
+                <Braces className="mr-2 size-4" aria-hidden="true" />
+                Cargar JSON
+              </Button>
+            </div>
+          </div>
         </div>
-      ) : (
+      )}
+
+      {mode === "text" && (
         <div className="space-y-3">
-          <Field>
-            <FieldLabel htmlFor="import-text">Texto del CV</FieldLabel>
-            <FieldDescription>
-              Pegá el texto de tu currículum. También podés pegar un JSON
-              exportado.
-            </FieldDescription>
-            <Textarea
-              id="import-text"
-              rows={7}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setError(null);
-              }}
-              placeholder="Pegá acá tu currículum…"
-              disabled={loading}
-            />
-          </Field>
+          <Textarea
+            id="import-text"
+            aria-label="Texto del CV"
+            rows={7}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setError(null);
+            }}
+            placeholder="Pegá acá tu currículum…"
+            disabled={loading}
+          />
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -187,11 +269,43 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
               )}
               {loading ? "Leyendo tu CV…" : "Completar con IA"}
             </Button>
+          </div>
+        </div>
+      )}
+
+      {mode === "json" && (
+        <div className="space-y-3">
+          <input
+            ref={jsonFileRef}
+            id="import-json-file"
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              void handleJsonFile(file);
+            }}
+            disabled={loading}
+          />
+
+          <Textarea
+            id="import-json"
+            aria-label="JSON exportado"
+            rows={7}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setError(null);
+            }}
+            placeholder='{ "name": "…", "work": [ … ] }'
+            disabled={loading}
+          />
+
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               size="sm"
-              variant="ghost"
-              onClick={handleJsonImport}
+              onClick={handleJsonPaste}
               disabled={loading}
             >
               Cargar JSON
@@ -199,21 +313,18 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
             <Button
               type="button"
               size="sm"
-              variant="ghost"
-              onClick={() => setMode("file")}
+              variant="outline"
+              onClick={() => jsonFileRef.current?.click()}
               disabled={loading}
             >
-              Volver a subir archivo
+              <FileUp className="mr-2 size-4" aria-hidden="true" />
+              Elegir archivo .json
             </Button>
           </div>
         </div>
       )}
 
       <FieldError error={error} />
-      <p className="text-sm text-muted-foreground">
-        La IA solo rellena el formulario: siempre podés revisar y corregir cada
-        dato antes de guardar.
-      </p>
     </div>
   );
 }

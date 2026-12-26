@@ -3,10 +3,12 @@
 import {
   Check,
   Copy,
+  Download,
   Eye,
   FileDown,
   FolderOpen,
   LogOut,
+  MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
@@ -22,7 +24,7 @@ import {
   saveResumeAction,
 } from "@/actions/resume";
 import { ImportPanel } from "@/components/form/import-panel";
-import { DownloadJsonButton, ResumeForm } from "@/components/form/resume-form";
+import { ResumeForm } from "@/components/form/resume-form";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +35,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { RESUME_DATA as FULLSTACK_TEMPLATE } from "@/data/resume-data";
 import { RESUME_DATA as FRONTEND_TEMPLATE } from "@/data/resume-data-2";
 import { resumeSchema, resumeToText } from "@/lib/resume-schema";
@@ -164,7 +167,7 @@ export function EditorClient({
   const [cloudVersions, setCloudVersions] =
     useState<SavedResume[]>(savedResumes);
   const [localVersions, setLocalVersions] = useState<LocalVersion[]>([]);
-  const [view, setView] = useState<"edit" | "preview">("edit");
+  const [view, setView] = useState<"edit" | "preview">("preview");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [importOpen, setImportOpen] = useState(false);
@@ -182,7 +185,6 @@ export function EditorClient({
         const parsed = resumeSchema.safeParse(JSON.parse(draft));
         if (parsed.success) {
           setData(parsed.data as ResumeData);
-          toast.info("Retomamos los cambios guardados en este dispositivo.");
           return;
         }
       }
@@ -354,6 +356,18 @@ export function EditorClient({
     }
   }
 
+  function downloadJson() {
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "curriculum.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   function handleDownloadPdf() {
     const prev = view;
     setView("preview");
@@ -433,25 +447,32 @@ export function EditorClient({
               <Upload className="mr-2 size-4" aria-hidden="true" />
               Importar CV
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setTemplatesOpen(true)}
+            <Menu
+              trigger={(props) => (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label="Más opciones"
+                  {...props}
+                >
+                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                </Button>
+              )}
             >
-              <FolderOpen className="mr-2 size-4" aria-hidden="true" />
-              Plantillas
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={copyPlainText}
-            >
-              <Copy className="mr-2 size-4" aria-hidden="true" />
-              Copiar texto
-            </Button>
-            <DownloadJsonButton data={data} />
+              <MenuItem onClick={() => setTemplatesOpen(true)}>
+                <FolderOpen className="size-4 shrink-0" aria-hidden="true" />
+                Plantillas
+              </MenuItem>
+              <MenuItem onClick={copyPlainText}>
+                <Copy className="size-4 shrink-0" aria-hidden="true" />
+                Copiar texto
+              </MenuItem>
+              <MenuItem onClick={downloadJson}>
+                <Download className="size-4 shrink-0" aria-hidden="true" />
+                Descargar JSON
+              </MenuItem>
+            </Menu>
           </div>
         </div>
 
@@ -506,13 +527,6 @@ export function EditorClient({
 
       <Dialog open={importOpen} onOpenChange={setImportOpen}>
         <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Importar CV</DialogTitle>
-            <DialogDescription>
-              Cargá tu CV desde un archivo, texto o JSON. La IA solo rellena el
-              formulario.
-            </DialogDescription>
-          </DialogHeader>
           <ImportPanel
             onApply={(partial) => {
               setData((prev) => ({
@@ -521,6 +535,7 @@ export function EditorClient({
                 contact: { ...prev.contact, ...partial.contact },
                 avatarUrl: partial.avatarUrl || prev.avatarUrl,
               }));
+              setView("edit");
               setImportOpen(false);
             }}
           />
