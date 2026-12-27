@@ -109,7 +109,7 @@ function ScaledPreview({ data }: { data: ResumeData }) {
   return (
     <div
       ref={outerRef}
-      className="w-full overflow-hidden border border-input print:overflow-visible print:border-0"
+      className="w-full overflow-hidden rounded-lg border border-input print:overflow-visible print:border-0"
     >
       <div
         style={{
@@ -301,7 +301,7 @@ export function EditorClient({ initialData }: EditorClientProps) {
                 onClick={() => setView("edit")}
                 aria-pressed={view === "edit"}
                 className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3.5 text-sm font-medium",
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium",
                   view === "edit"
                     ? "border-foreground/50 bg-background text-foreground"
                     : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -315,7 +315,7 @@ export function EditorClient({ initialData }: EditorClientProps) {
                 onClick={() => setView("preview")}
                 aria-pressed={view === "preview"}
                 className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3.5 text-sm font-medium",
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium",
                   view === "preview"
                     ? "border-foreground/50 bg-background text-foreground"
                     : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
