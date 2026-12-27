@@ -46,6 +46,9 @@ import { WorkExperience } from "./WorkExperience";
 const DRAFT_KEY = "mincv:draft";
 const LOCAL_VERSIONS_KEY = "mincv:versions";
 
+/** Alto de columna con scroll propio en desktop: viewport menos header y padding. */
+const COL_HEIGHT = "lg:h-[calc(100vh_-_var(--header-h)_-_3rem)]";
+
 interface LocalVersion {
   id: string;
   title: string;
@@ -379,8 +382,11 @@ export function EditorClient({ initialData }: EditorClientProps) {
           )}
         >
           <div
+            id="col-form"
             className={cn(
-              view === "edit" ? "space-y-4" : "hidden print:hidden"
+              view === "edit"
+                ? `scroll-thin space-y-4 ${COL_HEIGHT} lg:overflow-y-auto`
+                : "hidden print:hidden"
             )}
           >
             <ResumeForm data={data} onChange={setData} onSave={handleSave} />
@@ -389,16 +395,14 @@ export function EditorClient({ initialData }: EditorClientProps) {
           <div
             className={cn(
               view === "preview"
-                ? "flex justify-center"
-                : "hidden lg:block print:block"
+                ? `scroll-thin flex items-start justify-center ${COL_HEIGHT} lg:overflow-y-auto`
+                : `scroll-thin hidden lg:block print:block ${COL_HEIGHT} lg:overflow-y-auto`
             )}
           >
             <div
               className={cn(
                 "print:static",
-                view === "preview"
-                  ? "w-full max-w-[820px]"
-                  : "sticky top-[var(--header-h)]"
+                view === "preview" ? "w-full max-w-[820px]" : ""
               )}
             >
               <ScaledPreview data={data} />
