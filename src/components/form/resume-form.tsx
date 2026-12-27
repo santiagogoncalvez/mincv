@@ -41,6 +41,18 @@ const SECTIONS = [
   { id: "idiomas", label: "Idiomas", prefix: ["languages"] },
 ] as const;
 
+/** Mapeo de secciones del formulario a los ids de las secciones del PDF. */
+const PREVIEW_TARGET: Record<string, string> = {
+  perfil: "resume-name",
+  contacto: "resume-name",
+  experiencia: "work-experience",
+  formacion: "education-section",
+  proyectos: "side-projects",
+  habilidades: "skills-section",
+  cursos: "courses-section",
+  idiomas: "languages-section",
+};
+
 interface ResumeFormProps {
   data: ResumeData;
   onChange: (data: ResumeData) => void;
@@ -187,6 +199,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const pillsRef = useRef<HTMLDivElement>(null);
 
   const section = SECTIONS[step];
   const currentSection = section.id;
@@ -252,6 +265,38 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
     setFieldErrors({});
     setGeneralError(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
+    // En desktop la columna del formulario tiene scroll propio: volver al inicio.
+    document.getElementById("col-form")?.scrollTo({ top: 0 });
+    // El nav de secciones es una fila con scroll horizontal: mantener visible la pill activa.
+    scrollPillIntoView(index);
+    // Vincular con la vista previa: el PDF escrollea a su sección.
+    const previewId = PREVIEW_TARGET[SECTIONS[index].id];
+    if (previewId) {
+      document
+        .getElementById(previewId)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  /** Centra la pill de la sección activa dentro del nav (scroll horizontal propio). */
+  function scrollPillIntoView(index: number) {
+    const container = pillsRef.current;
+    const pill = container?.children[index];
+    if (!container || !(pill instanceof HTMLElement)) return;
+    const navBox = container.getBoundingClientRect();
+    const pillBox = pill.getBoundingClientRect();
+    // Centrar (con topes en los extremos): siempre que se pueda quedan pills
+    // anteriores visibles a la izquierda, para volver con clics.
+    const delta =
+      pillBox.left - navBox.left - (navBox.width - pillBox.width) / 2;
+    const maxScroll = container.scrollWidth - container.clientWidth;
+    const target = Math.min(
+      Math.max(container.scrollLeft + delta, 0),
+      maxScroll
+    );
+    if (Math.abs(target - container.scrollLeft) > 1) {
+      container.scrollTo({ left: target, behavior: "smooth" });
+    }
   }
 
   function handleNext() {
@@ -1120,9 +1165,14 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
         {/* Progreso por secciones: se puede volver sin validar y saltar a cualquier sección. */}
         <nav
           aria-label="Secciones del currículum"
-          className="space-y-2 lg:sticky lg:top-[var(--header-h)] lg:z-10 lg:bg-background lg:py-2"
+          className="space-y-2 lg:sticky lg:top-0 lg:z-10 lg:bg-background lg:py-2"
         >
-          <div className="flex flex-wrap gap-1.5">
+          {/* Una sola fila con scroll horizontal: la pill activa se centra
+              sola y el nav no ocupa dos niveles de alto. */}
+          <div
+            ref={pillsRef}
+            className="scroll-thin flex gap-1.5 overflow-x-auto"
+          >
             {SECTIONS.map((item, index) => (
               <button
                 key={item.id}
@@ -1130,7 +1180,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
                 onClick={() => goTo(index)}
                 aria-current={index === step ? "step" : undefined}
                 className={cn(
-                  "min-h-10 rounded-full border px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   index === step
                     ? "border-foreground/50 bg-background text-foreground"
                     : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -1139,19 +1189,6 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
                 {item.label}
               </button>
             ))}
-          </div>
-          <div
-            className="h-1 w-full overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-valuenow={step + 1}
-            aria-valuemin={1}
-            aria-valuemax={SECTIONS.length}
-            aria-label="Progreso del formulario"
-          >
-            <div
-              className="h-full bg-primary transition-all"
-              style={{ width: `${((step + 1) / SECTIONS.length) * 100}%` }}
-            />
           </div>
         </nav>
 
