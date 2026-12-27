@@ -153,7 +153,7 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
               onClick={() => switchMode("file")}
               disabled={loading}
               aria-label="Volver a subir archivo"
-              className="-ml-1 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="-ml-1 rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
             </button>

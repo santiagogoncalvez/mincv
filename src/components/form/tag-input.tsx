@@ -42,7 +42,7 @@ export function TagInput({
   return (
     <div
       className={cn(
-        "flex min-h-11 flex-wrap items-center gap-1.5 rounded-md border border-input bg-background px-2 py-2 text-base focus-within:ring-2 focus-within:ring-ring",
+        "flex min-h-11 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-2 py-2 text-base focus-within:ring-2 focus-within:ring-ring",
         invalid && "border-destructive focus-within:ring-destructive"
       )}
     >
@@ -50,14 +50,14 @@ export function TagInput({
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: etiquetas controladas y sin reordenamiento
           key={`${item}-${index}`}
-          className="inline-flex items-center gap-1 rounded bg-secondary px-2 py-1 text-sm text-secondary-foreground"
+          className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-sm text-secondary-foreground"
         >
           {item}
           <button
             type="button"
             onClick={() => remove(index)}
             aria-label={`Quitar ${item}`}
-            className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="size-3" aria-hidden="true" />
           </button>

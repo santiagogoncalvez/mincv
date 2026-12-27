@@ -4,19 +4,13 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  Loader2,
   Plus,
   Trash2,
   Upload,
 } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fieldErrorsFromZod } from "@/lib/form-state";
@@ -51,8 +45,6 @@ interface ResumeFormProps {
   data: ResumeData;
   onChange: (data: ResumeData) => void;
   onSave: (data: ResumeData) => Promise<void>;
-  canSaveCloud: boolean;
-  saving: boolean;
 }
 
 function TextField({
@@ -62,10 +54,10 @@ function TextField({
   onChange,
   onBlur,
   error,
-  hint,
   type = "text",
   autoComplete,
   placeholder,
+  optional,
 }: {
   id: string;
   label: string;
@@ -73,16 +65,22 @@ function TextField({
   onChange: (value: string) => void;
   onBlur?: () => void;
   error?: string;
-  hint?: string;
   type?: string;
   autoComplete?: string;
   placeholder?: string;
+  optional?: boolean;
 }) {
   const errorId = `${id}-error`;
-  const hintId = `${id}-hint`;
   return (
     <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id}>
+        {label}
+        {optional && (
+          <span className="ml-1 font-normal text-muted-foreground">
+            (opcional)
+          </span>
+        )}
+      </FieldLabel>
       <Input
         id={id}
         name={id}
@@ -93,13 +91,9 @@ function TextField({
         placeholder={placeholder}
         autoComplete={autoComplete}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : hint ? hintId : undefined}
+        aria-describedby={error ? errorId : undefined}
       />
-      {error ? (
-        <FieldError id={errorId} error={error} />
-      ) : hint ? (
-        <FieldDescription id={hintId}>{hint}</FieldDescription>
-      ) : null}
+      {error && <FieldError id={errorId} error={error} />}
     </Field>
   );
 }
@@ -111,8 +105,8 @@ function LongTextField({
   onChange,
   onBlur,
   error,
-  hint,
   rows = 3,
+  optional,
 }: {
   id: string;
   label: string;
@@ -120,14 +114,20 @@ function LongTextField({
   onChange: (value: string) => void;
   onBlur?: () => void;
   error?: string;
-  hint?: string;
   rows?: number;
+  optional?: boolean;
 }) {
   const errorId = `${id}-error`;
-  const hintId = `${id}-hint`;
   return (
     <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id}>
+        {label}
+        {optional && (
+          <span className="ml-1 font-normal text-muted-foreground">
+            (opcional)
+          </span>
+        )}
+      </FieldLabel>
       <Textarea
         id={id}
         name={id}
@@ -136,13 +136,9 @@ function LongTextField({
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : hint ? hintId : undefined}
+        aria-describedby={error ? errorId : undefined}
       />
-      {error ? (
-        <FieldError id={errorId} error={error} />
-      ) : hint ? (
-        <FieldDescription id={hintId}>{hint}</FieldDescription>
-      ) : null}
+      {error && <FieldError id={errorId} error={error} />}
     </Field>
   );
 }
@@ -157,7 +153,7 @@ function ListCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-secondary/40 p-4">
+    <div className="space-y-4 rounded-lg border border-border bg-secondary p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium">{title}</p>
         <Button
@@ -185,18 +181,11 @@ const ICON_OPTIONS: Array<{ value: IconType; label: string }> = [
   { value: "phone", label: "Teléfono" },
 ];
 
-export function ResumeForm({
-  data,
-  onChange,
-  onSave,
-  canSaveCloud,
-  saving,
-}: ResumeFormProps) {
+export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
   const [step, setStep] = useState(0);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const topRef = useRef<HTMLFormElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const section = SECTIONS[step];
@@ -262,7 +251,7 @@ export function ResumeForm({
     setStep(index);
     setFieldErrors({});
     setGeneralError(null);
-    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleNext() {
@@ -369,8 +358,8 @@ export function ResumeForm({
               value={data.initials}
               onChange={(v) => set("initials", v)}
               error={err("initials")}
-              hint="Se completan solas con tu nombre si las dejás vacías."
               placeholder="AG"
+              optional={true}
             />
             <div className="sm:col-span-2">
               <TextField
@@ -393,12 +382,13 @@ export function ResumeForm({
             />
             <TextField
               id="locationLink"
-              label="Enlace de ubicación (opcional)"
+              label="Enlace de ubicación"
               value={data.locationLink}
               onChange={(v) => set("locationLink", v)}
               error={err("locationLink")}
               type="url"
               placeholder="https://maps.google.com/..."
+              optional={true}
             />
             <div className="sm:col-span-2">
               <LongTextField
@@ -407,13 +397,15 @@ export function ResumeForm({
                 value={data.summary}
                 onChange={(v) => set("summary", v)}
                 error={err("summary")}
-                hint="Unos renglones alcanzan. Contá qué hacés y qué buscás."
                 rows={4}
               />
             </div>
             <div className="space-y-2 sm:col-span-2">
               <FieldLabel htmlFor="avatarUrl">
-                Foto de perfil (opcional)
+                Foto de perfil
+                <span className="ml-1 font-normal text-muted-foreground">
+                  (opcional)
+                </span>
               </FieldLabel>
               <div className="flex flex-wrap items-center gap-3">
                 {data.avatarUrl && (
@@ -474,24 +466,20 @@ export function ResumeForm({
               />
               <TextField
                 id="contact.tel"
-                label="Teléfono (opcional)"
+                label="Teléfono"
                 value={data.contact.tel}
                 onChange={(v) => set("contact", { ...data.contact, tel: v })}
                 error={err("contact.tel")}
                 type="tel"
                 autoComplete="tel"
                 placeholder="+54 9 11 1234-5678"
+                optional={true}
               />
             </div>
 
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium">Enlaces y redes</p>
-                  <FieldDescription>
-                    LinkedIn, GitHub, portfolio o el enlace que prefieras.
-                  </FieldDescription>
-                </div>
+                <p className="text-sm font-medium">Enlaces y redes</p>
                 <Button
                   type="button"
                   size="sm"
@@ -512,7 +500,7 @@ export function ResumeForm({
               </div>
 
               {data.contact.social.length === 0 && (
-                <p className="rounded-lg bg-secondary/60 p-4 text-sm text-muted-foreground">
+                <p className="rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
                   Todavía no agregaste enlaces. Podés dejarlos para después.
                 </p>
               )}
@@ -556,7 +544,7 @@ export function ResumeForm({
                           };
                           set("contact", { ...data.contact, social: next });
                         }}
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {ICON_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -595,7 +583,10 @@ export function ResumeForm({
 
               <Field>
                 <FieldLabel htmlFor="personalWebsiteUrl.url">
-                  Sitio web propio (opcional)
+                  Sitio web propio
+                  <span className="ml-1 font-normal text-muted-foreground">
+                    (opcional)
+                  </span>
                 </FieldLabel>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Input
@@ -636,10 +627,7 @@ export function ResumeForm({
       case "experiencia":
         return (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <FieldDescription>
-                Empezá por el trabajo más reciente.
-              </FieldDescription>
+            <div className="flex justify-end">
               <Button
                 type="button"
                 size="sm"
@@ -665,7 +653,7 @@ export function ResumeForm({
               </Button>
             </div>
             {data.work.length === 0 && (
-              <p className="rounded-lg bg-secondary/60 p-4 text-sm text-muted-foreground">
+              <p className="rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
                 Sin experiencias cargadas todavía.
               </p>
             )}
@@ -729,7 +717,7 @@ export function ResumeForm({
                   <div className="sm:col-span-2">
                     <TextField
                       id={`work.${index}.link`}
-                      label="Enlace de la empresa (opcional)"
+                      label="Enlace de la empresa"
                       value={job.link}
                       onChange={(v) => {
                         const next = [...data.work];
@@ -739,6 +727,7 @@ export function ResumeForm({
                       error={err(`work.${index}.link`)}
                       type="url"
                       placeholder="https://empresa.com"
+                      optional={true}
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -751,7 +740,6 @@ export function ResumeForm({
                         next[index] = { ...job, description: v };
                         set("work", next);
                       }}
-                      hint="Qué hacías en ese puesto, en dos o tres renglones."
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -771,7 +759,10 @@ export function ResumeForm({
                   </div>
                   <div className="sm:col-span-2">
                     <FieldLabel htmlFor={`work.${index}.highlights`}>
-                      Logros (uno por cada etiqueta, opcional)
+                      Logros
+                      <span className="ml-1 font-normal text-muted-foreground">
+                        (opcional)
+                      </span>
                     </FieldLabel>
                     <TagInput
                       id={`work.${index}.highlights`}
@@ -793,10 +784,7 @@ export function ResumeForm({
       case "formacion":
         return (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <FieldDescription>
-                Estudios, carreras o cursos formales.
-              </FieldDescription>
+            <div className="flex justify-end">
               <Button
                 type="button"
                 size="sm"
@@ -878,10 +866,7 @@ export function ResumeForm({
       case "proyectos":
         return (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <FieldDescription>
-                Trabajos propios, freelance o proyectos que quieras mostrar.
-              </FieldDescription>
+            <div className="flex justify-end">
               <Button
                 type="button"
                 size="sm"
@@ -928,7 +913,7 @@ export function ResumeForm({
                   />
                   <TextField
                     id={`projects.${index}.link.href`}
-                    label="Enlace (opcional)"
+                    label="Enlace"
                     value={project.link?.href ?? ""}
                     onChange={(v) => {
                       const next = [...data.projects];
@@ -941,6 +926,7 @@ export function ResumeForm({
                     error={err(`projects.${index}.link.href`)}
                     type="url"
                     placeholder="https://..."
+                    optional={true}
                   />
                   <div className="sm:col-span-2">
                     <LongTextField
@@ -979,10 +965,6 @@ export function ResumeForm({
         return (
           <Field>
             <FieldLabel htmlFor="skills">Habilidades</FieldLabel>
-            <FieldDescription>
-              Escribí cada habilidad y presioná Enter. Ej: Excel, Ventas, React,
-              Atención al cliente.
-            </FieldDescription>
             <TagInput
               id="skills"
               value={data.skills}
@@ -998,10 +980,7 @@ export function ResumeForm({
       case "cursos":
         return (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <FieldDescription>
-                Cursos, certificaciones y formación extra.
-              </FieldDescription>
+            <div className="flex justify-end">
               <Button
                 type="button"
                 size="sm"
@@ -1074,10 +1053,7 @@ export function ResumeForm({
       case "idiomas":
         return (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <FieldDescription>
-                Español, inglés u otros idiomas.
-              </FieldDescription>
+            <div className="flex justify-end">
               <Button
                 type="button"
                 size="sm"
@@ -1134,54 +1110,56 @@ export function ResumeForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      noValidate={true}
-      className="space-y-6"
-      ref={topRef}
-    >
-      {/* Progreso por secciones: se puede volver sin validar y saltar a cualquier sección. */}
-      <nav aria-label="Secciones del currículum" className="space-y-2">
-        <div className="flex flex-wrap gap-1.5">
-          {SECTIONS.map((item, index) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => goTo(index)}
-              aria-current={index === step ? "step" : undefined}
-              className={cn(
-                "min-h-10 rounded-full border px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                index === step
-                  ? "border-foreground/50 bg-background text-foreground"
-                  : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <div
-          className="h-1 w-full overflow-hidden rounded-full bg-secondary"
-          role="progressbar"
-          aria-valuenow={step + 1}
-          aria-valuemin={1}
-          aria-valuemax={SECTIONS.length}
-          aria-label="Progreso del formulario"
+    <form onSubmit={handleSubmit} noValidate={true} className="space-y-6">
+      {/* El contenedor define el límite del sticky: las pills dejan de quedar
+          pegadas justo cuando llegan los botones Anterior/Siguiente. */}
+      <div className="space-y-6">
+        {/* Progreso por secciones: se puede volver sin validar y saltar a cualquier sección. */}
+        <nav
+          aria-label="Secciones del currículum"
+          className="space-y-2 lg:sticky lg:top-[var(--header-h)] lg:z-10 lg:bg-background lg:py-2"
         >
+          <div className="flex flex-wrap gap-1.5">
+            {SECTIONS.map((item, index) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => goTo(index)}
+                aria-current={index === step ? "step" : undefined}
+                className={cn(
+                  "min-h-10 rounded-full border px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  index === step
+                    ? "border-foreground/50 bg-background text-foreground"
+                    : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
           <div
-            className="h-full bg-primary transition-all"
-            style={{ width: `${((step + 1) / SECTIONS.length) * 100}%` }}
-          />
-        </div>
-      </nav>
+            className="h-1 w-full overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuenow={step + 1}
+            aria-valuemin={1}
+            aria-valuemax={SECTIONS.length}
+            aria-label="Progreso del formulario"
+          >
+            <div
+              className="h-full bg-primary transition-all"
+              style={{ width: `${((step + 1) / SECTIONS.length) * 100}%` }}
+            />
+          </div>
+        </nav>
 
-      {renderSection()}
+        {renderSection()}
 
-      {generalError && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {generalError}
-        </p>
-      )}
+        {generalError && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {generalError}
+          </p>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <Button
@@ -1200,20 +1178,9 @@ export function ResumeForm({
             <ArrowRight className="ml-2 size-4" aria-hidden="true" />
           </Button>
         ) : (
-          <Button type="submit" disabled={saving}>
-            {saving ? (
-              <Loader2
-                className="mr-2 size-4 animate-spin"
-                aria-hidden="true"
-              />
-            ) : (
-              <Check className="mr-2 size-4" aria-hidden="true" />
-            )}
-            {saving
-              ? "Guardando…"
-              : canSaveCloud
-                ? "Guardar cambios"
-                : "Validar y guardar local"}
+          <Button type="submit">
+            <Check className="mr-2 size-4" aria-hidden="true" />
+            Guardar cambios
           </Button>
         )}
       </div>

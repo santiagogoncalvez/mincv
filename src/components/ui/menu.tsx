@@ -63,7 +63,7 @@ export function Menu({ trigger, children, className }: MenuProps) {
         {open && (
           <div
             role="menu"
-            className="absolute right-0 top-full z-50 mt-1 min-w-44 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+            className="absolute right-0 top-full z-50 mt-1 min-w-44 overflow-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
           >
             {children}
           </div>
@@ -89,7 +89,7 @@ export function MenuItem({ onClick, children }: MenuItemProps) {
         close();
         onClick();
       }}
-      className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {children}
     </button>

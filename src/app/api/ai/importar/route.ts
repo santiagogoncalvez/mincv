@@ -4,7 +4,6 @@ import { NextResponse } from "next/server";
 import { extractTextFromFile } from "@/lib/ai/extract-text";
 import { friendlyError, logServerError } from "@/lib/api-error";
 import { resumeAiSchema } from "@/lib/resume-schema";
-import { getCurrentUser, getServerSupabase } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -71,25 +70,6 @@ export async function POST(request: Request) {
         },
         { status: 429 }
       );
-    }
-
-    // Si hay cuenta + Supabase, también aplicamos cuota por usuario.
-    const user = await getCurrentUser();
-    const supabase = await getServerSupabase();
-    if (user && supabase) {
-      const { data: allowed, error: quotaError } = await supabase.rpc(
-        "consume_ai_quota",
-        { p_user_id: user.id }
-      );
-      if (quotaError || allowed !== true) {
-        return NextResponse.json(
-          {
-            error:
-              "Llegaste al límite de importaciones de tu cuenta por ahora. Probá de nuevo más tarde.",
-          },
-          { status: 429 }
-        );
-      }
     }
 
     const form = await request.formData();

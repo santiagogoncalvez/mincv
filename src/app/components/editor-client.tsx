@@ -7,7 +7,6 @@ import {
   Eye,
   FileDown,
   FolderOpen,
-  LogOut,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -15,14 +14,8 @@ import {
   Upload,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { signOutAction } from "@/actions/auth";
-import {
-  activateResumeAction,
-  deleteResumeAction,
-  saveResumeAction,
-} from "@/actions/resume";
 import { ImportPanel } from "@/components/form/import-panel";
 import { ResumeForm } from "@/components/form/resume-form";
 import { Button } from "@/components/ui/button";
@@ -39,7 +32,7 @@ import { Menu, MenuItem } from "@/components/ui/menu";
 import { RESUME_DATA as FULLSTACK_TEMPLATE } from "@/data/resume-data";
 import { RESUME_DATA as FRONTEND_TEMPLATE } from "@/data/resume-data-2";
 import { resumeSchema, resumeToText } from "@/lib/resume-schema";
-import type { ResumeData, SavedResume } from "@/lib/types";
+import type { ResumeData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Courses } from "./Courses";
 import { Education } from "./Education";
@@ -63,9 +56,6 @@ interface LocalVersion {
 
 interface EditorClientProps {
   initialData: ResumeData;
-  savedResumes: SavedResume[];
-  userEmail: string | null;
-  supabaseReady: boolean;
 }
 
 function uid() {
@@ -102,7 +92,9 @@ function ScaledPreview({ data }: { data: ResumeData }) {
     const update = () => {
       const available = outer.clientWidth;
       const realWidth = 794;
-      const nextScale = Math.min(1, available / realWidth);
+      // Sin tope: la hoja siempre llena el ancho disponible (evita el
+      // sobrante a la derecha cuando el contenedor es más ancho que 794px).
+      const nextScale = available / realWidth;
       setScale(nextScale);
       setHeight(inner.scrollHeight * nextScale);
     };
@@ -117,7 +109,7 @@ function ScaledPreview({ data }: { data: ResumeData }) {
   return (
     <div
       ref={outerRef}
-      className="w-full overflow-hidden print:overflow-visible"
+      className="w-full overflow-hidden border border-input print:overflow-visible print:border-0"
     >
       <div
         style={{
@@ -150,30 +142,15 @@ function ScaledPreview({ data }: { data: ResumeData }) {
   );
 }
 
-export function EditorClient({
-  initialData,
-  savedResumes,
-  userEmail,
-  supabaseReady,
-}: EditorClientProps) {
-  const cloudActive =
-    savedResumes.find((r) => r.isActive) ?? savedResumes[0] ?? null;
-
-  const [data, setData] = useState<ResumeData>(
-    cloudActive?.data ?? initialData
-  );
-  const [title, setTitle] = useState(cloudActive?.title ?? "Mi currículum");
-  const [activeId, setActiveId] = useState<string | undefined>(cloudActive?.id);
-  const [cloudVersions, setCloudVersions] =
-    useState<SavedResume[]>(savedResumes);
+export function EditorClient({ initialData }: EditorClientProps) {
+  const [data, setData] = useState<ResumeData>(initialData);
+  const [title, setTitle] = useState("Mi currículum");
+  const [activeId, setActiveId] = useState<string | undefined>();
   const [localVersions, setLocalVersions] = useState<LocalVersion[]>([]);
   const [view, setView] = useState<"edit" | "preview">("preview");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
   const [importOpen, setImportOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
-
-  const canSaveCloud = Boolean(userEmail && supabaseReady);
 
   useEffect(() => {
     const locals = loadLocalVersions();
@@ -192,13 +169,13 @@ export function EditorClient({
       localStorage.removeItem(DRAFT_KEY);
     }
 
-    if (!cloudActive && locals.length > 0) {
+    if (locals.length > 0) {
       const active = locals.find((v) => v.isActive) ?? locals[0];
       setData(active.data);
       setTitle(active.title);
       setActiveId(active.id);
     }
-  }, [cloudActive]);
+  }, []);
 
   useEffect(() => {
     try {
@@ -216,70 +193,29 @@ export function EditorClient({
   function handleSave(readyData: ResumeData) {
     setData(readyData);
 
-    if (!canSaveCloud) {
-      const id = activeId?.startsWith("local-") ? activeId : uid();
-      const next: LocalVersion = {
-        id,
-        title: title.trim() || "Mi currículum",
-        data: readyData,
-        isActive: true,
-        updatedAt: new Date().toISOString(),
-      };
-      const existing = loadLocalVersions();
-      const others = existing.map((v) => ({ ...v, isActive: false }));
-      const found = others.find((v) => v.id === id);
-      const merged = found
-        ? others.map((v) => (v.id === id ? next : v))
-        : [next, ...others];
-      persistLocalVersions(merged);
-      setActiveId(id);
-      localStorage.removeItem(DRAFT_KEY);
-      toast.success("CV guardado en este dispositivo.");
-      return Promise.resolve();
-    }
-
-    return new Promise<void>((resolve, reject) => {
-      startTransition(async () => {
-        const result = await saveResumeAction({
-          id: activeId,
-          title,
-          data: readyData,
-        });
-        if (!result.ok) {
-          toast.error(result.error);
-          reject(new Error(result.error));
-          return;
-        }
-        setActiveId(result.data.id);
-        setCloudVersions((prev) => {
-          const rest = prev.map((v) => ({ ...v, isActive: false }));
-          const existing = prev.find((v) => v.id === result.data.id);
-          const updated: SavedResume = {
-            id: result.data.id,
-            title: title.trim() || "Mi currículum",
-            data: readyData,
-            isActive: true,
-            updatedAt: new Date().toISOString(),
-          };
-          return existing
-            ? rest.map((v) => (v.id === result.data.id ? updated : v))
-            : [updated, ...rest];
-        });
-        localStorage.removeItem(DRAFT_KEY);
-        toast.success("CV guardado en tu cuenta.");
-        resolve();
-      });
-    });
+    const id = activeId?.startsWith("local-") ? activeId : uid();
+    const next: LocalVersion = {
+      id,
+      title: title.trim() || "Mi currículum",
+      data: readyData,
+      isActive: true,
+      updatedAt: new Date().toISOString(),
+    };
+    const existing = loadLocalVersions();
+    const others = existing.map((v) => ({ ...v, isActive: false }));
+    const found = others.find((v) => v.id === id);
+    const merged = found
+      ? others.map((v) => (v.id === id ? next : v))
+      : [next, ...others];
+    persistLocalVersions(merged);
+    setActiveId(id);
+    localStorage.removeItem(DRAFT_KEY);
+    toast.success("CV guardado en este dispositivo.");
+    return Promise.resolve();
   }
 
   function newVersion() {
-    const nextTitle = `Plantilla ${(canSaveCloud ? cloudVersions.length : localVersions.length) + 1}`;
-    if (canSaveCloud) {
-      setActiveId(undefined);
-      setTitle(nextTitle);
-      toast.info("Nueva plantilla lista. Guardala cuando termines.");
-      return;
-    }
+    const nextTitle = `Plantilla ${localVersions.length + 1}`;
     const version: LocalVersion = {
       id: uid(),
       title: nextTitle,
@@ -293,7 +229,7 @@ export function EditorClient({
     toast.info("Nueva plantilla creada.");
   }
 
-  function loadVersion(version: LocalVersion | SavedResume) {
+  function loadVersion(version: LocalVersion) {
     setData(version.data);
     setTitle(version.title);
     setActiveId(version.id);
@@ -301,22 +237,7 @@ export function EditorClient({
     toast.success(`Cargaste «${version.title}».`);
   }
 
-  function activateVersion(version: LocalVersion | SavedResume) {
-    if (canSaveCloud && !version.id.startsWith("local-")) {
-      startTransition(async () => {
-        const result = await activateResumeAction(version.id);
-        if (!result.ok) {
-          toast.error(result.error);
-          return;
-        }
-        setCloudVersions((prev) =>
-          prev.map((v) => ({ ...v, isActive: v.id === version.id }))
-        );
-        loadVersion(version);
-        toast.success(`«${version.title}» es tu CV principal.`);
-      });
-      return;
-    }
+  function activateVersion(version: LocalVersion) {
     const next = localVersions.map((v) => ({
       ...v,
       isActive: v.id === version.id,
@@ -325,21 +246,7 @@ export function EditorClient({
     loadVersion({ ...version, isActive: true });
   }
 
-  function deleteVersion(version: LocalVersion | SavedResume) {
-    if (canSaveCloud && !version.id.startsWith("local-")) {
-      startTransition(async () => {
-        const result = await deleteResumeAction(version.id);
-        if (!result.ok) {
-          toast.error(result.error);
-          return;
-        }
-        setCloudVersions((prev) => prev.filter((v) => v.id !== version.id));
-        setConfirmDelete(null);
-        if (activeId === version.id) setActiveId(undefined);
-        toast.success("Plantilla eliminada.");
-      });
-      return;
-    }
+  function deleteVersion(version: LocalVersion) {
     const next = localVersions.filter((v) => v.id !== version.id);
     persistLocalVersions(next);
     setConfirmDelete(null);
@@ -377,60 +284,47 @@ export function EditorClient({
     }, 250);
   }
 
-  const versions = canSaveCloud ? cloudVersions : localVersions;
+  const versions = localVersions;
 
   return (
-    <div className="min-h-screen bg-secondary/30 print:bg-white">
-      <header className="sticky top-0 z-20 border-b bg-background/95 print:hidden">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <Link href="/" className="text-base font-medium">
+    <div className="min-h-screen bg-background print:bg-white">
+      <header className="sticky top-0 z-20 bg-background print:hidden">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 lg:h-[var(--header-h)]">
+          <Link href="/" className="text-lg font-medium">
             mincv
           </Link>
 
           <div className="flex items-center gap-2">
-            {canSaveCloud ? (
-              <form action={signOutAction}>
-                <Button type="submit" size="sm" variant="ghost">
-                  <LogOut className="mr-2 size-4" aria-hidden="true" />
-                  Salir
-                </Button>
-              </form>
-            ) : (
-              <Button asChild={true} size="sm" variant="ghost">
-                <Link href="/ingresar">Ingresar</Link>
-              </Button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-6xl px-4 py-6 print:max-w-none print:p-0">
-        <div className="mb-8 flex flex-wrap items-center gap-2 print:hidden">
-          <div className="flex rounded-md border bg-background p-0.5">
-            <button
-              type="button"
-              onClick={() => setView("edit")}
-              aria-pressed={view === "edit"}
-              className={cn(
-                "inline-flex min-h-9 items-center gap-1.5 rounded px-3 text-sm font-medium",
-                view === "edit" ? "bg-secondary" : "hover:bg-accent"
-              )}
-            >
-              <Pencil className="size-3.5" aria-hidden="true" />
-              Editar
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("preview")}
-              aria-pressed={view === "preview"}
-              className={cn(
-                "inline-flex min-h-9 items-center gap-1.5 rounded px-3 text-sm font-medium",
-                view === "preview" ? "bg-secondary" : "hover:bg-accent"
-              )}
-            >
-              <Eye className="size-3.5" aria-hidden="true" />
-              Vista previa
-            </button>
+            <div className="flex gap-1 rounded-lg border border-border bg-secondary p-1">
+              <button
+                type="button"
+                onClick={() => setView("edit")}
+                aria-pressed={view === "edit"}
+                className={cn(
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3.5 text-sm font-medium",
+                  view === "edit"
+                    ? "border-foreground/50 bg-background text-foreground"
+                    : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                )}
+              >
+                <Pencil className="size-3.5" aria-hidden="true" />
+                Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => setView("preview")}
+                aria-pressed={view === "preview"}
+                className={cn(
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3.5 text-sm font-medium",
+                  view === "preview"
+                    ? "border-foreground/50 bg-background text-foreground"
+                    : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                )}
+              >
+                <Eye className="size-3.5" aria-hidden="true" />
+                Vista previa
+              </button>
+            </div>
           </div>
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -475,7 +369,9 @@ export function EditorClient({
             </Menu>
           </div>
         </div>
+      </header>
 
+      <div className="mx-auto max-w-6xl px-4 py-6 print:max-w-none print:p-0">
         <div
           className={cn(
             "grid gap-6 print:block",
@@ -487,23 +383,7 @@ export function EditorClient({
               view === "edit" ? "space-y-4" : "hidden print:hidden"
             )}
           >
-            <ResumeForm
-              data={data}
-              onChange={setData}
-              onSave={handleSave}
-              canSaveCloud={canSaveCloud}
-              saving={pending}
-            />
-
-            {!canSaveCloud && (
-              <p className="px-1 text-sm text-muted-foreground">
-                Tus cambios se guardan en este dispositivo.{" "}
-                <Link href="/ingresar" className="underline">
-                  Ingresá
-                </Link>{" "}
-                si querés abrir tu CV desde otro dispositivo.
-              </p>
-            )}
+            <ResumeForm data={data} onChange={setData} onSave={handleSave} />
           </div>
 
           <div
@@ -515,8 +395,10 @@ export function EditorClient({
           >
             <div
               className={cn(
-                "rounded-lg border bg-secondary/40 p-2 print:static print:border-0 print:bg-white print:p-0",
-                view === "preview" ? "w-full max-w-[820px]" : "sticky top-20"
+                "print:static",
+                view === "preview"
+                  ? "w-full max-w-[820px]"
+                  : "sticky top-[var(--header-h)]"
               )}
             >
               <ScaledPreview data={data} />
@@ -589,7 +471,7 @@ export function EditorClient({
               {versions.map((version) => (
                 <div
                   key={version.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background px-3 py-2 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 text-sm"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-medium">{version.title}</p>

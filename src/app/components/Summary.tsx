@@ -11,6 +11,8 @@ interface AboutProps {
  * Displays a summary of professional experience and goals
  */
 export function Summary({ summary, className }: AboutProps) {
+  if (!summary?.trim()) return null;
+
   return (
     <Section className={className}>
       <h2 className="text-xl font-semibold" id="about-section">

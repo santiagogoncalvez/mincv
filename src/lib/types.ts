@@ -60,11 +60,3 @@ export interface ResumeData {
     };
   }>;
 }
-
-export interface SavedResume {
-  id: string;
-  title: string;
-  data: ResumeData;
-  isActive: boolean;
-  updatedAt: string;
-}

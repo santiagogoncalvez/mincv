@@ -67,6 +67,8 @@ interface EducationListProps {
  * Renders a list of education experiences
  */
 export function Education({ education }: EducationListProps) {
+  if (!education.length) return null;
+
   return (
     <Section>
       <h2 className="text-xl font-semibold" id="education-section">

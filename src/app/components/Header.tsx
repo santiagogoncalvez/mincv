@@ -132,6 +132,8 @@ interface ContactLinksProps {
 function ContactLinks({ contact, personalWebsiteUrl }: ContactLinksProps) {
   const links = buildContactLinks(contact, personalWebsiteUrl);
 
+  if (links.length === 0) return null;
+
   return (
     <ul
       className="flex list-none flex-wrap gap-x-4 gap-y-2 text-sm print:gap-x-3 print:gap-y-1 print:text-[12px]"
@@ -153,16 +155,29 @@ function ContactLinks({ contact, personalWebsiteUrl }: ContactLinksProps) {
 /**
  * Header con datos personales y contacto. La misma lista se usa en pantalla y PDF.
  */
+/** Iniciales derivadas del nombre para la vista previa (antes de guardar). */
+function deriveInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
 export function Header({ data }: { data: ResumeData }) {
+  const initials = data.initials.trim() || deriveInitials(data.name);
+
   return (
     <header className="flex justify-between gap-4">
       <div className="min-w-0 flex-1 space-y-2">
         <h1 className="text-2xl font-bold" id="resume-name">
           {data.name}
         </h1>
-        <p className="max-w-lg text-pretty text-sm text-foreground/80 print:text-[12px]">
-          {data.about}
-        </p>
+        {data.about && (
+          <p className="max-w-lg text-pretty text-sm text-foreground/80 print:text-[12px]">
+            {data.about}
+          </p>
+        )}
 
         <LocationLink
           location={data.location}
@@ -175,12 +190,14 @@ export function Header({ data }: { data: ResumeData }) {
         />
       </div>
 
-      <Avatar
-        className="size-28"
-        src={data.avatarUrl}
-        alt={`Foto de perfil de ${data.name}`}
-        fallback={data.initials}
-      />
+      {(data.avatarUrl || initials) && (
+        <Avatar
+          className="size-28"
+          src={data.avatarUrl}
+          alt={`Foto de perfil de ${data.name}`}
+          fallback={initials}
+        />
+      )}
     </header>
   );
 }

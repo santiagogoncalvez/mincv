@@ -43,6 +43,8 @@ interface SkillsProps {
  * Displays a list of professional skills as badges
  */
 export function Skills({ skills, className }: SkillsProps) {
+  if (!skills.length) return null;
+
   return (
     <Section className={className}>
       <h2 className="text-xl font-semibold" id="skills-section">
