@@ -407,7 +407,10 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
                   (opcional)
                 </span>
               </FieldLabel>
-              <div className="flex flex-wrap items-center gap-3">
+              {/* relative: el input sr-only (absolute) debe tener su
+                  contenedor acá y no el documento, o estira el scroll de
+                  la página en pantallas bajas. */}
+              <div className="relative flex flex-wrap items-center gap-3">
                 {data.avatarUrl && (
                   // biome-ignore lint/performance/noImgElement: preview de avatar local o externo
                   <img
