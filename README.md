@@ -25,3 +25,4 @@ Se trabaja en `development`. `main` es producción y sólo se actualiza cuando S
 - Flujo de ramas: `FLUJO-TRABAJO.md`
 - Backlog y contexto: `NOTAS.md`
 - Estado del upgrade: `PLAN-UPGRADE-NEXT.md`
+- Docs: `docs/` (cuenta Supabase retirada y documentada en `docs/registro-usuario-supabase.md`)
