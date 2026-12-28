@@ -19,7 +19,7 @@ export function SubmitButton({
   return (
     <Button type="submit" disabled={loading || disabled} {...props}>
       {loading && (
-        <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
       )}
       {loading ? loadingText : text}
     </Button>

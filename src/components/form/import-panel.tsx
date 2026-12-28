@@ -219,7 +219,7 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
                 onClick={() => switchMode("text")}
                 disabled={loading}
               >
-                <Type className="mr-2 size-4" aria-hidden="true" />
+                <Type className="size-4" aria-hidden="true" />
                 Pegar texto
               </Button>
               <Button
@@ -229,7 +229,7 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
                 onClick={() => switchMode("json")}
                 disabled={loading}
               >
-                <Braces className="mr-2 size-4" aria-hidden="true" />
+                <Braces className="size-4" aria-hidden="true" />
                 Cargar JSON
               </Button>
             </div>
@@ -260,12 +260,9 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
               disabled={loading}
             >
               {loading ? (
-                <Loader2
-                  className="mr-2 size-4 animate-spin"
-                  aria-hidden="true"
-                />
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Sparkles className="mr-2 size-4" aria-hidden="true" />
+                <Sparkles className="size-4" aria-hidden="true" />
               )}
               {loading ? "Leyendo tu CV…" : "Completar con IA"}
             </Button>
@@ -317,7 +314,7 @@ export function ImportPanel({ onApply }: ImportPanelProps) {
               onClick={() => jsonFileRef.current?.click()}
               disabled={loading}
             >
-              <FileUp className="mr-2 size-4" aria-hidden="true" />
+              <FileUp className="size-4" aria-hidden="true" />
               Elegir archivo .json
             </Button>
           </div>

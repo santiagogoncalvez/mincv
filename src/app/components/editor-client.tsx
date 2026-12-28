@@ -460,7 +460,7 @@ export function EditorClient({ initialData }: EditorClientProps) {
                   variant="outline"
                   onClick={newVersion}
                 >
-                  <Plus className="mr-2 size-4" aria-hidden="true" />
+                  <Plus className="size-4" aria-hidden="true" />
                   Nueva
                 </Button>
               </div>
@@ -499,7 +499,7 @@ export function EditorClient({ initialData }: EditorClientProps) {
                         variant="ghost"
                         onClick={() => activateVersion(version)}
                       >
-                        <Check className="mr-1 size-3.5" aria-hidden="true" />
+                        <Check className="size-3.5" aria-hidden="true" />
                         Activa
                       </Button>
                     )}

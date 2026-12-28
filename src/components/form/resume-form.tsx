@@ -470,7 +470,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
                   variant="outline"
                   onClick={() => photoInputRef.current?.click()}
                 >
-                  <Upload className="mr-2 size-4" aria-hidden="true" />
+                  <Upload className="size-4" aria-hidden="true" />
                   {data.avatarUrl ? "Cambiar foto" : "Subir foto"}
                 </Button>
                 {data.avatarUrl && (
@@ -542,7 +542,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
                     })
                   }
                 >
-                  <Plus className="mr-1 size-4" aria-hidden="true" />
+                  <Plus className="size-4" aria-hidden="true" />
                   Agregar
                 </Button>
               </div>
@@ -696,7 +696,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
                   ])
                 }
               >
-                <Plus className="mr-1 size-4" aria-hidden="true" />
+                <Plus className="size-4" aria-hidden="true" />
                 Agregar experiencia
               </Button>
             </div>
@@ -844,7 +844,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
                   ])
                 }
               >
-                <Plus className="mr-1 size-4" aria-hidden="true" />
+                <Plus className="size-4" aria-hidden="true" />
                 Agregar formación
               </Button>
             </div>
@@ -931,7 +931,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
                   ])
                 }
               >
-                <Plus className="mr-1 size-4" aria-hidden="true" />
+                <Plus className="size-4" aria-hidden="true" />
                 Agregar proyecto
               </Button>
             </div>
@@ -1040,7 +1040,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
                   ])
                 }
               >
-                <Plus className="mr-1 size-4" aria-hidden="true" />
+                <Plus className="size-4" aria-hidden="true" />
                 Agregar curso
               </Button>
             </div>
@@ -1110,7 +1110,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
                   set("languages", [...data.languages, { name: "", level: "" }])
                 }
               >
-                <Plus className="mr-1 size-4" aria-hidden="true" />
+                <Plus className="size-4" aria-hidden="true" />
                 Agregar idioma
               </Button>
             </div>
@@ -1208,7 +1208,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
           disabled={step === 0}
           onClick={() => goTo(step - 1)}
         >
-          <ArrowLeft className="mr-2 size-4" aria-hidden="true" />
+          <ArrowLeft className="size-4" aria-hidden="true" />
           Anterior
         </Button>
 
@@ -1219,7 +1219,7 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
           </Button>
         ) : (
           <Button type="submit">
-            <Check className="mr-2 size-4" aria-hidden="true" />
+            <Check className="size-4" aria-hidden="true" />
             Guardar cambios
           </Button>
         )}
