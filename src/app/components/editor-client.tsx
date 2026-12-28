@@ -386,7 +386,10 @@ export function EditorClient({ initialData }: EditorClientProps) {
             className={cn(
               view === "edit"
                 ? `scroll-thin space-y-4 ${COL_HEIGHT} lg:overflow-y-auto`
-                : "hidden print:hidden"
+                : "hidden print:hidden",
+              // min-w-0: sin esto el grid item se estira a su min-content
+              // en mobile y desborda el viewport (scroll horizontal de página).
+              "min-w-0"
             )}
           >
             <ResumeForm data={data} onChange={setData} onSave={handleSave} />
@@ -396,7 +399,8 @@ export function EditorClient({ initialData }: EditorClientProps) {
             className={cn(
               view === "preview"
                 ? `scroll-thin flex items-start justify-center ${COL_HEIGHT} lg:overflow-y-auto`
-                : `scroll-thin hidden lg:block print:block ${COL_HEIGHT} lg:overflow-y-auto`
+                : `scroll-thin hidden lg:block print:block ${COL_HEIGHT} lg:overflow-y-auto`,
+              "min-w-0"
             )}
           >
             <div
