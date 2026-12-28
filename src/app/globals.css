@@ -85,6 +85,15 @@
   page-break-before: always;
 }
 
+/* Carrusel de pills: scroll sin barra visible. */
+.scroll-none {
+  scrollbar-width: none;
+}
+
+.scroll-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Barras de scroll finas y sutiles (nav de secciones y columnas). */
 .scroll-thin {
   scrollbar-width: thin;

@@ -8,7 +8,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -200,6 +200,27 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
   const [photoError, setPhotoError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const pillsRef = useRef<HTMLDivElement>(null);
+  const [pillAtStart, setPillAtStart] = useState(true);
+  const [pillAtEnd, setPillAtEnd] = useState(false);
+
+  // Estado de los botones del carrusel: se actualiza al scrollear o
+  // redimensionar (ResizeObserver cubre también mostrar/ocultar la columna).
+  useEffect(() => {
+    const el = pillsRef.current;
+    if (!el) return;
+    const update = () => {
+      setPillAtStart(el.scrollLeft <= 1);
+      setPillAtEnd(el.scrollLeft >= el.scrollWidth - el.clientWidth - 1);
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, []);
 
   const section = SECTIONS[step];
   const currentSection = section.id;
@@ -297,6 +318,16 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
     if (Math.abs(target - container.scrollLeft) > 1) {
       container.scrollTo({ left: target, behavior: "smooth" });
     }
+  }
+
+  /** Desplaza el carrusel de secciones un pantallazo hacia atrás o adelante. */
+  function scrollPills(direction: -1 | 1) {
+    const container = pillsRef.current;
+    if (!container) return;
+    container.scrollBy({
+      left: direction * (container.clientWidth - 40),
+      behavior: "smooth",
+    });
   }
 
   function handleNext() {
@@ -1167,28 +1198,48 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
           aria-label="Secciones del currículum"
           className="space-y-2 lg:sticky lg:top-0 lg:z-10 lg:bg-background lg:py-2"
         >
-          {/* Una sola fila con scroll horizontal: la pill activa se centra
-              sola y el nav no ocupa dos niveles de alto. */}
-          <div
-            ref={pillsRef}
-            className="scroll-thin flex gap-1.5 overflow-x-auto"
-          >
-            {SECTIONS.map((item, index) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => goTo(index)}
-                aria-current={index === step ? "step" : undefined}
-                className={cn(
-                  "min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  index === step
-                    ? "border-foreground/50 bg-background text-foreground"
-                    : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
+          {/* Carrusel de secciones: un pantallazo por clic, la pill activa
+              se centra sola y la barra de scroll queda oculta. */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => scrollPills(-1)}
+              disabled={pillAtStart}
+              aria-label="Secciones anteriores"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+            </button>
+            <div
+              ref={pillsRef}
+              className="scroll-none flex min-w-0 flex-1 gap-1.5 overflow-x-auto"
+            >
+              {SECTIONS.map((item, index) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => goTo(index)}
+                  aria-current={index === step ? "step" : undefined}
+                  className={cn(
+                    "min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    index === step
+                      ? "border-foreground/50 bg-background text-foreground"
+                      : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => scrollPills(1)}
+              disabled={pillAtEnd}
+              aria-label="Secciones siguientes"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+            >
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </button>
           </div>
         </nav>
 
