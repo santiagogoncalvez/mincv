@@ -49,6 +49,12 @@ const LOCAL_VERSIONS_KEY = "mincv:versions";
 /** Alto de columna con scroll propio en desktop: viewport menos header y padding. */
 const COL_HEIGHT = "lg:h-[calc(100vh_-_var(--header-h)_-_3rem)]";
 
+/**
+ * Acciones secundarias (importar CV, plantillas, extras): ocultas en la
+ * primera versión a producción. Para reactivarlas, cambiar a `true`.
+ */
+const SHOW_ADVANCED_ACTIONS = false;
+
 interface LocalVersion {
   id: string;
   title: string;
@@ -292,84 +298,96 @@ export function EditorClient({ initialData }: EditorClientProps) {
   return (
     <div className="min-h-screen bg-background print:bg-white">
       <header className="sticky top-0 z-20 bg-background print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 lg:h-[var(--header-h)]">
-          <Link href="/" className="text-lg font-medium">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 lg:h-[var(--header-h)]">
+          <Link
+            href="/"
+            onClick={(e) => {
+              // Sin rutas: el logo resetea la vista al inicio (PDF), como
+              // si volviéramos a la home.
+              e.preventDefault();
+              setView("preview");
+            }}
+            className="text-lg font-medium"
+          >
             mincv
           </Link>
 
-          <div className="flex items-center gap-2">
-            <div className="flex gap-1 rounded-lg border border-border bg-secondary p-1">
-              <button
-                type="button"
-                onClick={() => setView("edit")}
-                aria-pressed={view === "edit"}
-                className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium",
-                  view === "edit"
-                    ? "border-foreground/50 bg-background text-foreground"
-                    : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
-                )}
-              >
-                <Pencil className="size-3.5" aria-hidden="true" />
-                Editar
-              </button>
-              <button
-                type="button"
-                onClick={() => setView("preview")}
-                aria-pressed={view === "preview"}
-                className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium",
-                  view === "preview"
-                    ? "border-foreground/50 bg-background text-foreground"
-                    : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
-                )}
-              >
-                <Eye className="size-3.5" aria-hidden="true" />
-                Vista previa
-              </button>
-            </div>
-          </div>
-
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" onClick={handleDownloadPdf}>
-              <FileDown className="mr-2 size-4" aria-hidden="true" />
-              Descargar PDF
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Vista: navegación a la otra vista (la actual ya es evidente
+                por el contenido). */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setView(view === "edit" ? "preview" : "edit")}
+              title={view === "edit" ? "Ver vista previa" : "Editar CV"}
+              aria-label={view === "edit" ? "Ver vista previa" : "Editar CV"}
+              className="px-2.5"
+            >
+              {view === "edit" ? (
+                <Eye className="size-4" aria-hidden="true" />
+              ) : (
+                <Pencil className="size-4" aria-hidden="true" />
+              )}
+              {/* En celular solo icono para que el encabezado siempre sea
+                  una sola fila; el texto vuelve en desktop (sm+). */}
+              <span className="hidden sm:inline">
+                {view === "edit" ? "Vista previa" : "Editar"}
+              </span>
             </Button>
+
             <Button
               type="button"
               size="sm"
-              variant="outline"
-              onClick={() => setImportOpen(true)}
+              onClick={handleDownloadPdf}
+              title="Descargar PDF"
+              aria-label="Descargar PDF"
             >
-              <Upload className="mr-2 size-4" aria-hidden="true" />
-              Importar CV
+              <FileDown className="size-4" aria-hidden="true" />
+              Descargar
             </Button>
-            <Menu
-              trigger={(props) => (
+            {SHOW_ADVANCED_ACTIONS && (
+              <>
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  aria-label="Más opciones"
-                  {...props}
+                  onClick={() => setImportOpen(true)}
                 >
-                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                  <Upload className="size-4" aria-hidden="true" />
+                  Importar CV
                 </Button>
-              )}
-            >
-              <MenuItem onClick={() => setTemplatesOpen(true)}>
-                <FolderOpen className="size-4 shrink-0" aria-hidden="true" />
-                Plantillas
-              </MenuItem>
-              <MenuItem onClick={copyPlainText}>
-                <Copy className="size-4 shrink-0" aria-hidden="true" />
-                Copiar texto
-              </MenuItem>
-              <MenuItem onClick={downloadJson}>
-                <Download className="size-4 shrink-0" aria-hidden="true" />
-                Descargar JSON
-              </MenuItem>
-            </Menu>
+                <Menu
+                  trigger={(props) => (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-label="Más opciones"
+                      {...props}
+                    >
+                      <MoreHorizontal className="size-4" aria-hidden="true" />
+                    </Button>
+                  )}
+                >
+                  <MenuItem onClick={() => setTemplatesOpen(true)}>
+                    <FolderOpen
+                      className="size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    Plantillas
+                  </MenuItem>
+                  <MenuItem onClick={copyPlainText}>
+                    <Copy className="size-4 shrink-0" aria-hidden="true" />
+                    Copiar texto
+                  </MenuItem>
+                  <MenuItem onClick={downloadJson}>
+                    <Download className="size-4 shrink-0" aria-hidden="true" />
+                    Descargar JSON
+                  </MenuItem>
+                </Menu>
+              </>
+            )}
           </div>
         </div>
       </header>
