@@ -38,7 +38,7 @@ function EducationItem({ education }: EducationItemProps) {
       <CardHeader>
         <div className="flex items-center justify-between gap-x-2 text-base">
           <h3
-            className="font-semibold leading-none print:text-sm"
+            className="font-semibold leading-none"
             id={`education-${school.toLowerCase().replace(/\s+/g, "-")}`}
           >
             {school}
@@ -47,7 +47,7 @@ function EducationItem({ education }: EducationItemProps) {
         </div>
       </CardHeader>
       <CardContent
-        className="mt-2 text-foreground/80 text-xs print:text-[10px]"
+        className="mt-2 text-foreground/80 text-xs"
         aria-labelledby={`education-${school
           .toLowerCase()
           .replace(/\s+/g, "-")}`}

@@ -85,6 +85,13 @@
   page-break-before: always;
 }
 
+/* Hoja A4 real: el navegador no pone sus propios márgenes (el espacio
+   interno lo da el padding de la hoja, igual que en pantalla). */
+@page {
+  size: A4;
+  margin: 0;
+}
+
 /* Carrusel de pills: scroll sin barra visible. */
 .scroll-none {
   scrollbar-width: none;

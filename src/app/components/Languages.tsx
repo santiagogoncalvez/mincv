@@ -37,7 +37,7 @@ function LanguagesItem({ languages }: LanguagesItemProps) {
       <CardHeader>
         <div className="flex items-center justify-between gap-x-2 text-base">
           <h3
-            className="font-semibold leading-none print:text-sm"
+            className="font-semibold leading-none"
             id={`languages-${name.toLowerCase().replace(/\s+/g, "-")}`}
           >
             {name}

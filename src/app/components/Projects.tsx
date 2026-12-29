@@ -42,10 +42,7 @@ function ProjectTitle({ title, link }: ProjectLinkProps) {
         />
         <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
       </span>
-      <div
-        className="hidden  text-xs underline print:visible"
-        aria-hidden="true"
-      >
+      <div className="hidden text-xs underline" aria-hidden="true">
         {link.replace("https://", "").replace("www.", "").replace("/", "")}
       </div>
     </>
@@ -69,10 +66,7 @@ function ProjectTags({ tags }: ProjectTagsProps) {
     >
       {tags.map((tag) => (
         <li key={tag}>
-          <Badge
-            className="px-1 py-0 text-[10px] print:px-1 print:py-0.5 print:text-[10px] print:leading-tight"
-            variant="secondary"
-          >
+          <Badge className="px-1 py-0 text-[10px]" variant="secondary">
             {tag}
           </Badge>
         </li>
@@ -102,11 +96,11 @@ function ProjectCard({ title, description, tags, link }: ProjectCardProps) {
       <Card className="flex h-full flex-col overflow-hidden border  p-3">
         <CardHeader>
           <div className="space-y-1">
-            <CardTitle className="text-base print:text-sm">
+            <CardTitle className="text-base">
               <ProjectTitle title={title} link={link} />
             </CardTitle>
             <CardDescription
-              className="text-pretty  text-xs print:text-[10px] "
+              className="text-pretty text-xs"
               aria-label="Project description"
             >
               {description}
@@ -138,7 +132,7 @@ export function Projects({ projects }: ProjectsProps) {
         {/* Projects */}
       </h2>
       <div
-        className=" grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 print:grid-cols-3 print:gap-2"
+        className="grid grid-cols-3 gap-3"
         role="feed"
         aria-labelledby="side-projects"
       >

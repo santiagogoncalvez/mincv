@@ -38,7 +38,7 @@ function CoursesItem({ courses }: CoursesItemProps) {
       <CardHeader>
         <div className="flex items-center justify-between gap-x-2 text-base">
           <h3
-            className="font-semibold leading-none print:text-sm"
+            className="font-semibold leading-none"
             id={`courses-${name.toLowerCase().replace(/\s+/g, "-")}`}
           >
             {name}

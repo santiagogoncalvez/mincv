@@ -136,7 +136,7 @@ function ContactLinks({ contact, personalWebsiteUrl }: ContactLinksProps) {
 
   return (
     <ul
-      className="flex list-none flex-wrap gap-x-4 gap-y-2 text-sm print:gap-x-3 print:gap-y-1 print:text-[12px]"
+      className="flex list-none flex-wrap gap-x-4 gap-y-2 text-sm"
       aria-label="Enlaces de contacto"
     >
       {links.map((link) => (
@@ -174,7 +174,7 @@ export function Header({ data }: { data: ResumeData }) {
           {data.name}
         </h1>
         {data.about && (
-          <p className="max-w-lg text-pretty text-sm text-foreground/80 print:text-[12px]">
+          <p className="max-w-lg text-pretty text-sm text-foreground/80">
             {data.about}
           </p>
         )}

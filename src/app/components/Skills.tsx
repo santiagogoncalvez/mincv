@@ -22,7 +22,7 @@ function SkillsList({ skills, className }: SkillsListProps) {
         <li key={skill} className="flex h-fit">
           <Badge
             variant={"secondary"}
-            className="print:text-[10px] h-fit"
+            className="h-fit"
             aria-label={`Skill: ${skill}`}
           >
             {skill}

@@ -27,10 +27,7 @@ function BadgeList({ className, badges }: BadgeListProps) {
     >
       {badges.map((badge) => (
         <li key={badge}>
-          <Badge
-            variant="secondary"
-            className="align-middle text-xs print:px-1 print:py-0.5 print:text-[10px] print:leading-tight"
-          >
+          <Badge variant="secondary" className="align-middle text-xs">
             {badge}
           </Badge>
         </li>
@@ -94,26 +91,23 @@ function WorkExperienceItem({ work }: WorkExperienceItemProps) {
     work;
 
   return (
-    <Card className="py-1 print:py-0">
-      <CardHeader className="print:space-y-1">
+    <Card className="py-1">
+      <CardHeader>
         <div className="flex items-start justify-between gap-x-2 text-base flex-wrap">
-          <h3 className="inline-flex flex-1 min-w-0 flex-wrap items-center gap-x-1 gap-y-1.5 font-semibold leading-none print:text-sm">
+          <h3 className="inline-flex flex-1 min-w-0 flex-wrap items-center gap-x-1 gap-y-1.5 font-semibold leading-none">
             {title}
-            <BadgeList
-              className="hidden gap-x-1 gap-y-1.5 sm:inline-flex sm:flex-wrap"
-              badges={badges}
-            />
+            <BadgeList className="gap-y-1.5 flex-wrap" badges={badges} />
           </h3>
           <WorkPeriod start={start} end={end} />
         </div>
 
-        <h4 className=" text-sm font-semibold leading-none print:text-[12px]">
+        <h4 className="text-sm font-semibold leading-none">
           {link ? <CompanyLink company={company} link={link} /> : company}
         </h4>
       </CardHeader>
 
       <CardContent>
-        <div className="mt-2 text-xs text-foreground/80 print:mt-1 print:text-[10px] text-pretty">
+        <div className="mt-2 text-xs text-foreground/80 text-pretty">
           {description}
           {highlights && highlights.length > 0 && (
             <ul>
@@ -131,10 +125,7 @@ function WorkExperienceItem({ work }: WorkExperienceItemProps) {
           )}
         </div>
         <div className="mt-2">
-          <BadgeList
-            className="-mx-2 flex-wrap gap-1 sm:hidden"
-            badges={badges}
-          />
+          <BadgeList className="hidden" badges={badges} />
         </div>
       </CardContent>
     </Card>
@@ -157,11 +148,7 @@ export function WorkExperience({ work }: WorkExperienceProps) {
       <h2 className="text-xl font-semibold" id="work-experience">
         Experiencia
       </h2>
-      <div
-        className="space-y-4 print:space-y-0"
-        role="feed"
-        aria-labelledby="work-experience"
-      >
+      <div className="space-y-4" role="feed" aria-labelledby="work-experience">
         {work.map((item) => (
           <article key={`${item.company}-${item.start}`}>
             <WorkExperienceItem work={item} />

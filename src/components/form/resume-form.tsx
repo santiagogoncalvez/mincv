@@ -1,20 +1,13 @@
 "use client";
 
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Plus,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fieldErrorsFromZod } from "@/lib/form-state";
-import { normalizeResume, resumeSchema } from "@/lib/resume-schema";
+import { resumeSchema } from "@/lib/resume-schema";
 import type { IconType, ResumeData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { TagInput } from "./tag-input";
@@ -56,7 +49,6 @@ const PREVIEW_TARGET: Record<string, string> = {
 interface ResumeFormProps {
   data: ResumeData;
   onChange: (data: ResumeData) => void;
-  onSave: (data: ResumeData) => Promise<void>;
 }
 
 function TextField({
@@ -193,10 +185,9 @@ const ICON_OPTIONS: Array<{ value: IconType; label: string }> = [
   { value: "phone", label: "Teléfono" },
 ];
 
-export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
+export function ResumeForm({ data, onChange }: ResumeFormProps) {
   const [step, setStep] = useState(0);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [generalError, setGeneralError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const pillsRef = useRef<HTMLDivElement>(null);
@@ -240,7 +231,6 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
         }
         return next;
       });
-      setGeneralError(null);
     },
     [data, onChange]
   );
@@ -284,7 +274,6 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
   function goTo(index: number) {
     setStep(index);
     setFieldErrors({});
-    setGeneralError(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
     // En desktop la columna del formulario tiene scroll propio: volver al inicio.
     document.getElementById("col-form")?.scrollTo({ top: 0 });
@@ -338,26 +327,6 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
       return;
     }
     goTo(Math.min(step + 1, SECTIONS.length - 1));
-  }
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const errors = validate(false);
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      setGeneralError("Revisá los campos marcados antes de guardar.");
-      focusFirstError(errors, false);
-      return;
-    }
-    setFieldErrors({});
-    setGeneralError(null);
-    try {
-      await onSave(normalizeResume(data));
-    } catch (error) {
-      setGeneralError(
-        error instanceof Error ? error.message : "No se pudo guardar."
-      );
-    }
   }
 
   async function handlePhoto(event: React.ChangeEvent<HTMLInputElement>) {
@@ -1188,8 +1157,14 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
     }
   }
 
+  // Sin botón de envío: los cambios se guardan solos. preventDefault evita
+  // que Enter dispare el submit nativo y recargue la página.
   return (
-    <form onSubmit={handleSubmit} noValidate={true} className="space-y-6">
+    <form
+      onSubmit={(event) => event.preventDefault()}
+      noValidate={true}
+      className="space-y-6"
+    >
       {/* El contenedor define el límite del sticky: las pills dejan de quedar
           pegadas justo cuando llegan los botones Anterior/Siguiente. */}
       <div className="space-y-6">
@@ -1244,12 +1219,6 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
         </nav>
 
         {renderSection()}
-
-        {generalError && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {generalError}
-          </p>
-        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -1263,15 +1232,12 @@ export function ResumeForm({ data, onChange, onSave }: ResumeFormProps) {
           Anterior
         </Button>
 
-        {step < SECTIONS.length - 1 ? (
+        {/* Última sección: sin botón a la derecha; los cambios se guardan
+            solos en el dispositivo. */}
+        {step < SECTIONS.length - 1 && (
           <Button type="button" onClick={handleNext}>
             Siguiente
             <ArrowRight className="ml-2 size-4" aria-hidden="true" />
-          </Button>
-        ) : (
-          <Button type="submit">
-            <Check className="size-4" aria-hidden="true" />
-            Guardar cambios
           </Button>
         )}
       </div>

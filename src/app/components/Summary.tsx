@@ -19,9 +19,7 @@ export function Summary({ summary, className }: AboutProps) {
         Sobre mí
         {/* About me */}
       </h2>
-      <div className="text-pretty  text-sm text-foreground/80 print:text-[12px]">
-        {summary}
-      </div>
+      <div className="text-pretty text-sm text-foreground/80">{summary}</div>
     </Section>
   );
 }
