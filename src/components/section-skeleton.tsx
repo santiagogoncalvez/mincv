@@ -10,7 +10,10 @@ export function SectionSkeleton({
   lines = 3,
 }: SectionSkeletonProps) {
   return (
-    <output className={cn("space-y-4", className)} aria-label="Loading section">
+    <output
+      className={cn("space-y-4", className)}
+      aria-label="Cargando sección"
+    >
       <div className="h-6 w-32 bg-gray-200 rounded-md animate-pulse" />
       <div className="space-y-2">
         {[...Array(lines)].map((_, i) => (

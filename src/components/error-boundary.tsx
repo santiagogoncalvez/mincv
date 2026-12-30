@@ -31,10 +31,10 @@ export class ErrorBoundary extends Component<Props, State> {
         this.props.fallback || (
           <div className="flex min-h-screen flex-col items-center justify-center p-4">
             <div className="max-w-md text-center">
-              <h2 className="mb-4 text-2xl font-bold">Something went wrong</h2>
+              <h2 className="mb-4 text-2xl font-bold">Algo salió mal</h2>
               <p className="mb-4 text-muted-foreground">
-                We apologize for the inconvenience. Please try refreshing the
-                page.
+                Pedimos disculpas por la inconveniencia. Por favor, refrescá la
+                página.
               </p>
               <button
                 type="button"

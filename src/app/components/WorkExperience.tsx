@@ -48,9 +48,9 @@ function WorkPeriod({ start, end }: WorkPeriodProps) {
   return (
     <div
       className="text-xs tabular-nums text-gray-500"
-      title={`Employment period: ${start} to ${end ?? "Present"}`}
+      title={`Período: ${start} a ${end ?? "Actualidad"}`}
     >
-      {start} - {end ?? "Present"}
+      {start} - {end ?? "Actualidad"}
     </div>
   );
 }
