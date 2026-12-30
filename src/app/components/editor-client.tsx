@@ -3,7 +3,6 @@
 import {
   Check,
   Copy,
-  Download,
   Eye,
   FileDown,
   FolderOpen,
@@ -14,11 +13,14 @@ import {
   Plus,
   Save,
   Trash2,
-  Upload,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import {
+  EditorSkeleton,
+  PreviewSkeletonCard,
+} from "@/components/editor-skeleton";
 import { ImportPanel } from "@/components/form/import-panel";
 import { ResumeForm } from "@/components/form/resume-form";
 import { Button } from "@/components/ui/button";
@@ -53,15 +55,11 @@ import { WorkExperience } from "./WorkExperience";
 
 const DRAFT_KEY = "mincv:draft";
 const LOCAL_VERSIONS_KEY = "mincv:versions";
+// Plantilla sobre la que se está trabajando (vacío = sobre una base).
+const ACTIVE_KEY = "mincv:active";
 
 /** Alto de columna con scroll propio en desktop: viewport menos header y padding. */
 const COL_HEIGHT = "lg:h-[calc(100vh_-_var(--header-h)_-_3rem)]";
-
-/**
- * Acciones secundarias (importar CV, plantillas, extras): ocultas en la
- * primera versión a producción. Para reactivarlas, cambiar a `true`.
- */
-const SHOW_ADVANCED_ACTIONS = false;
 
 interface LocalVersion {
   id: string;
@@ -91,7 +89,11 @@ function loadLocalVersions(): LocalVersion[] {
 }
 
 function saveLocalVersions(versions: LocalVersion[]) {
-  localStorage.setItem(LOCAL_VERSIONS_KEY, JSON.stringify(versions));
+  try {
+    localStorage.setItem(LOCAL_VERSIONS_KEY, JSON.stringify(versions));
+  } catch {
+    // almacenamiento lleno: ignorar
+  }
 }
 
 /** Medidas de una hoja A4 a 96 dpi (210 × 297 mm). */
@@ -136,6 +138,9 @@ function ScaledPreview({ data }: { data: ResumeData }) {
   const [zoom, setZoom] = useState(1);
   const [pages, setPages] = useState(1);
   const [dragging, setDragging] = useState(false);
+  // false = la escala aún no se calculó: se muestra un esqueleto en vez
+  // del contenido a tamaño real para evitar el salto visual al ajustar.
+  const [ready, setReady] = useState(false);
   const suppressClickUntil = useRef(0);
 
   // Escala = ajuste al ancho del marco × zoom del usuario, aplicada con la
@@ -161,6 +166,7 @@ function ScaledPreview({ data }: { data: ResumeData }) {
         const nextPage = Math.max(1, Math.ceil(measure.scrollHeight / PAGE_H));
         return nextPage === current ? current : nextPage;
       });
+      setReady(true);
     };
 
     update();
@@ -304,92 +310,108 @@ function ScaledPreview({ data }: { data: ResumeData }) {
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="!px-1.5 sm:!px-2"
+            size="icon"
+            className="size-8"
             onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z / ZOOM_STEP))}
             disabled={zoom <= ZOOM_MIN}
             title="Alejar"
             aria-label="Alejar"
           >
-            <Minus className="size-3.5 sm:size-4" aria-hidden="true" />
+            <Minus className="size-4" aria-hidden="true" />
           </Button>
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="!px-1.5 sm:!px-2"
+            size="icon"
+            className="size-8"
             onClick={() => setZoom(1)}
             disabled={zoom === 1}
             title="Ajustar a la pantalla"
             aria-label="Ajustar a la pantalla"
           >
-            <Maximize2 className="size-3.5 sm:size-4" aria-hidden="true" />
+            <Maximize2 className="size-4" aria-hidden="true" />
           </Button>
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="!px-1.5 sm:!px-2"
+            size="icon"
+            className="size-8"
             onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z * ZOOM_STEP))}
             disabled={zoom >= ZOOM_MAX}
             title="Acercar"
             aria-label="Acercar"
           >
-            <Plus className="size-3.5 sm:size-4" aria-hidden="true" />
+            <Plus className="size-4" aria-hidden="true" />
           </Button>
         </div>
       </div>
 
       <div
-        ref={outerRef}
         className={cn(
-          "scroll-thin relative w-full overflow-x-auto overflow-y-hidden rounded-lg border border-input",
-          // En desktop el marco es el único contenedor de scroll: los dos
-          // desplazadores quedan pegados a sus bordes, siempre visibles.
-          "lg:h-full lg:overflow-auto",
-          dragging && "cursor-all-scroll",
+          "relative w-full overflow-hidden rounded-lg border border-input",
+          "lg:h-full",
           "print:overflow-visible print:border-0"
         )}
       >
-        {/* Medidor: mide el contenido completo sin zoom; al imprimir es la
+        <div
+          ref={outerRef}
+          className={cn(
+            "scroll-thin relative h-full w-full overflow-x-auto overflow-y-hidden",
+            // En desktop el marco es el único contenedor de scroll: los dos
+            // desplazadores quedan pegados a sus bordes, siempre visibles.
+            "lg:overflow-auto",
+            dragging && "cursor-all-scroll",
+            "print:h-auto print:overflow-visible"
+          )}
+        >
+          {/* Medidor: mide el contenido completo sin zoom; al imprimir es la
             vista del PDF. Ancho completo: así no agranda el área de
             scroll del marco. */}
-        <div className="absolute h-0 w-full overflow-hidden invisible print:static print:h-auto print:w-full print:overflow-visible print:visible">
-          <div ref={measureRef}>
-            <SheetContent data={data} />
+          <div className="absolute h-0 w-full overflow-hidden invisible print:static print:h-auto print:w-full print:overflow-visible print:visible">
+            <div ref={measureRef}>
+              <SheetContent data={data} />
+            </div>
           </div>
-        </div>
 
-        {/* Contenido a ancho real de hoja, escalado con zoom y centrado
-            cuando es más angosto que el marco. Oculto al imprimir. */}
-        <div
-          style={{ width: PAGE_W, zoom: scale }}
-          className="mx-auto print:hidden"
-        >
-          {/* Hojas: cada una recorta una ventana de PAGE_H del contenido,
-              con el mismo corte que haría el navegador al imprimir. Sin borde
-              propio ni gap: un solo marco general y una línea divisoria marca
-              el corte entre páginas. */}
-          <div>
-            {Array.from({ length: pages }, (_, index) => (
-              <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: las hojas son posicionales y el orden es estable.
-                key={index}
-                className={`overflow-hidden ${
-                  index < pages - 1 ? "border-b border-input" : ""
-                }`}
-              >
-                <div className="relative h-[1123px] overflow-hidden">
+          {/* Contenido a ancho real de hoja, escalado con zoom y centrado
+            cuando es más angosto que el marco. Oculto al imprimir.
+            Mientras la escala no esté calculada se muestra un esqueleto
+            para evitar el salto visual de tamaño real → ajustado. */}
+          {ready ? (
+            <div
+              style={{ width: PAGE_W, zoom: scale }}
+              className="mx-auto print:hidden"
+            >
+              {/* Hojas: cada una recorta una ventana de PAGE_H del contenido,
+                con el mismo corte que haría el navegador al imprimir. Sin borde
+                propio ni gap: un solo marco general y una línea divisoria marca
+                el corte entre páginas. */}
+              <div>
+                {Array.from({ length: pages }, (_, index) => (
                   <div
-                    style={{ top: -index * PAGE_H }}
-                    className="absolute w-[794px]"
+                    // biome-ignore lint/suspicious/noArrayIndexKey: las hojas son posicionales y el orden es estable.
+                    key={index}
+                    className={`overflow-hidden ${
+                      index < pages - 1 ? "border-b border-input" : ""
+                    }`}
                   >
-                    <SheetContent data={data} />
+                    <div className="relative h-[1123px] overflow-hidden">
+                      <div
+                        style={{ top: -index * PAGE_H }}
+                        className="absolute w-[794px]"
+                      >
+                        <SheetContent data={data} />
+                      </div>
+                    </div>
                   </div>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="print:hidden">
+              <PreviewSkeletonCard framed={false} />
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -401,7 +423,7 @@ export function EditorClient({ initialData }: EditorClientProps) {
   const [title, setTitle] = useState("Mi currículum");
   const [activeId, setActiveId] = useState<string | undefined>();
   const [localVersions, setLocalVersions] = useState<LocalVersion[]>([]);
-  const [view, setView] = useState<"edit" | "preview">("preview");
+  const [view, setView] = useState<"edit" | "preview" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -419,6 +441,13 @@ export function EditorClient({ initialData }: EditorClientProps) {
     const locals = loadLocalVersions();
     setLocalVersions(locals);
 
+    // Migración: el guardado anterior pisaba el borrador con los datos base.
+    // Solo aplica cuando no hay decisión explícita de plantilla (ACTIVE_KEY
+    // nunca se guardó). Si el usuario eligió una base a propósito, el draft
+    // base es válido aunque sea igual a initialData.
+    const storedActiveRaw = localStorage.getItem(ACTIVE_KEY);
+    const isLegacy = storedActiveRaw === null;
+
     let loaded: ResumeData | undefined;
     try {
       const draft = localStorage.getItem(DRAFT_KEY);
@@ -426,10 +455,7 @@ export function EditorClient({ initialData }: EditorClientProps) {
         const raw = JSON.parse(draft);
         const strict = resumeSchema.safeParse(raw);
         if (strict.success) {
-          // Migración: el guardado anterior pisaba el borrador con los datos
-          // base. Si el borrador es idéntico a esos datos y hay una versión
-          // guardada, vale lo que se guardó explícitamente.
-          const clobbered = draft === JSON.stringify(initialData);
+          const clobbered = isLegacy && draft === JSON.stringify(initialData);
           if (!clobbered) loaded = strict.data as ResumeData;
         } else {
           // Borrador a medias (p. ej. nombre a medio escribir): recuperación
@@ -444,7 +470,19 @@ export function EditorClient({ initialData }: EditorClientProps) {
       localStorage.removeItem(DRAFT_KEY);
     }
 
-    if (!loaded && locals.length > 0) {
+    // ¿Sobre qué versión se está trabajando? null = nunca se eligió (migración),
+    // "" = base elegida a propósito, "id" = versión propia.
+    const matched =
+      storedActiveRaw && storedActiveRaw !== ""
+        ? locals.find((v) => v.id === storedActiveRaw)
+        : undefined;
+
+    if (matched) {
+      // La versión activa explícita manda (el borrador es solo caché).
+      loaded = matched.data;
+      setTitle(matched.title);
+      setActiveId(matched.id);
+    } else if (isLegacy && !loaded && locals.length > 0) {
       const active = locals.find((v) => v.isActive) ?? locals[0];
       loaded = active.data;
       setTitle(active.title);
@@ -461,10 +499,13 @@ export function EditorClient({ initialData }: EditorClientProps) {
   }, [initialData]);
 
   // Guardado automático: escribe en el dispositivo solo cuando hay cambios
-  // reales y avisa de forma sutil, como las apps de notas.
+  // reales y avisa de forma sutil, como las apps de notas. Los cambios
+  // también viven en la plantilla activa: así siempre refleja lo que se
+  // está viendo, y las demás quedan como snapshots.
   useEffect(() => {
     if (!hydrated) return;
-    const serialized = JSON.stringify(normalizeResume(data));
+    const normalized = normalizeResume(data);
+    const serialized = JSON.stringify(normalized);
     if (serialized === lastWrittenRef.current) return;
     try {
       localStorage.setItem(DRAFT_KEY, serialized);
@@ -472,6 +513,21 @@ export function EditorClient({ initialData }: EditorClientProps) {
       // almacenamiento lleno: ignorar
     }
     lastWrittenRef.current = serialized;
+
+    if (activeId) {
+      const index = localVersions.findIndex((v) => v.id === activeId);
+      if (index >= 0) {
+        const next = [...localVersions];
+        next[index] = {
+          ...next[index],
+          data: normalized,
+          updatedAt: new Date().toISOString(),
+        };
+        setLocalVersions(next);
+        saveLocalVersions(next);
+      }
+    }
+
     setSavedFlash(false);
     const show = setTimeout(() => setSavedFlash(true), 700);
     const hide = setTimeout(() => setSavedFlash(false), 3700);
@@ -479,15 +535,27 @@ export function EditorClient({ initialData }: EditorClientProps) {
       clearTimeout(show);
       clearTimeout(hide);
     };
-  }, [data, hydrated]);
+  }, [data, hydrated, activeId, localVersions]);
+
+  // La plantilla activa se persiste sola: al recargar se sabe sobre qué se
+  // está trabajando (vacío = sobre una base).
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(ACTIVE_KEY, activeId ?? "");
+    } catch {
+      // almacenamiento lleno: ignorar
+    }
+  }, [activeId, hydrated]);
 
   // En desktop no hay vista previa general: la preview vive al lado del
-  // formulario. Se fuerza la vista de edición al montar y al cruzar el
-  // breakpoint; en celular se mantiene el alternar con el botón.
+  // formulario. Se determina la vista inicial al montar (sin flash de
+  // vista previa) y al cruzar el breakpoint; en celular se mantiene el
+  // alternar con el botón.
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1024px)");
     const apply = () => {
-      if (desktop.matches) setView("edit");
+      setView(desktop.matches ? "edit" : "preview");
     };
     apply();
     desktop.addEventListener("change", apply);
@@ -505,30 +573,27 @@ export function EditorClient({ initialData }: EditorClientProps) {
       id: uid(),
       title: nextTitle,
       data,
-      isActive: false,
+      isActive: true,
       updatedAt: new Date().toISOString(),
     };
-    persistLocalVersions([version, ...localVersions]);
+    const others = localVersions.map((v) => ({ ...v, isActive: false }));
+    persistLocalVersions([version, ...others]);
     setActiveId(version.id);
     setTitle(version.title);
     toast.info("Nueva plantilla creada.");
   }
 
   function loadVersion(version: LocalVersion) {
-    setData(version.data);
-    setTitle(version.title);
-    setActiveId(version.id);
-    setTemplatesOpen(false);
-    toast.success(`Cargaste «${version.title}».`);
-  }
-
-  function activateVersion(version: LocalVersion) {
     const next = localVersions.map((v) => ({
       ...v,
       isActive: v.id === version.id,
     }));
     persistLocalVersions(next);
-    loadVersion({ ...version, isActive: true });
+    setData(version.data);
+    setTitle(version.title);
+    setActiveId(version.id);
+    setTemplatesOpen(false);
+    toast.success(`Cargaste «${version.title}».`);
   }
 
   function deleteVersion(version: LocalVersion) {
@@ -539,28 +604,54 @@ export function EditorClient({ initialData }: EditorClientProps) {
     toast.success("Plantilla eliminada.");
   }
 
+  // Edición del formulario. Sobre una base (sin plantilla propia) el primer
+  // cambio crea la versión del usuario: la base nunca se modifica.
+  function handleFormChange(next: ResumeData) {
+    setData(next);
+    if (activeId) return;
+
+    let nextTitle = "Mi plantilla";
+    for (let n = 2; localVersions.some((v) => v.title === nextTitle); n++) {
+      nextTitle = `Mi plantilla ${n}`;
+    }
+    const version: LocalVersion = {
+      id: uid(),
+      title: nextTitle,
+      data: next,
+      isActive: true,
+      updatedAt: new Date().toISOString(),
+    };
+    const others = localVersions.map((v) => ({ ...v, isActive: false }));
+    persistLocalVersions([version, ...others]);
+    setActiveId(version.id);
+    setTitle(version.title);
+  }
+
+  // Cargar una base: el área de trabajo pasa a esa base y la plantilla
+  // propia anterior queda guardada donde estaba (no se pierde nada).
+  function loadBase(next: ResumeData, message: string) {
+    setData(next);
+    setActiveId(undefined);
+    if (localVersions.some((v) => v.isActive)) {
+      persistLocalVersions(
+        localVersions.map((v) => ({ ...v, isActive: false }))
+      );
+    }
+    setTemplatesOpen(false);
+    toast.info(message);
+  }
+
   async function copyPlainText() {
     try {
       await navigator.clipboard.writeText(resumeToText(data));
       toast.success("Texto copiado.");
     } catch {
-      toast.error("No se pudo copiar. Probá descargar el JSON.");
+      toast.error("No se pudo copiar. Probá de nuevo.");
     }
   }
 
-  function downloadJson() {
-    const blob = new Blob([JSON.stringify(data, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "curriculum.json";
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
   function handleDownloadPdf() {
+    if (view === null) return;
     const prev = view;
     setView("preview");
     setTimeout(() => {
@@ -648,94 +739,79 @@ export function EditorClient({ initialData }: EditorClientProps) {
               <FileDown className="size-4" aria-hidden="true" />
               Descargar
             </Button>
-            {SHOW_ADVANCED_ACTIONS && (
-              <>
+            <Menu
+              trigger={(props) => (
                 <Button
                   type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setImportOpen(true)}
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  aria-label="Más opciones"
+                  {...props}
                 >
-                  <Upload className="size-4" aria-hidden="true" />
-                  Importar CV
+                  <MoreHorizontal className="size-4" aria-hidden="true" />
                 </Button>
-                <Menu
-                  trigger={(props) => (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      aria-label="Más opciones"
-                      {...props}
-                    >
-                      <MoreHorizontal className="size-4" aria-hidden="true" />
-                    </Button>
-                  )}
-                >
-                  <MenuItem onClick={() => setTemplatesOpen(true)}>
-                    <FolderOpen
-                      className="size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                    Plantillas
-                  </MenuItem>
-                  <MenuItem onClick={copyPlainText}>
-                    <Copy className="size-4 shrink-0" aria-hidden="true" />
-                    Copiar texto
-                  </MenuItem>
-                  <MenuItem onClick={downloadJson}>
-                    <Download className="size-4 shrink-0" aria-hidden="true" />
-                    Descargar JSON
-                  </MenuItem>
-                </Menu>
-              </>
-            )}
+              )}
+            >
+              <MenuItem onClick={() => setTemplatesOpen(true)}>
+                <FolderOpen className="size-4 shrink-0" aria-hidden="true" />
+                Plantillas
+              </MenuItem>
+              <MenuItem onClick={copyPlainText}>
+                <Copy className="size-4 shrink-0" aria-hidden="true" />
+                Copiar texto
+              </MenuItem>
+            </Menu>
           </div>
         </div>
       </header>
 
       <div className="mx-auto max-w-6xl px-4 py-6 print:max-w-none print:p-0">
-        <div
-          className={cn(
-            "grid gap-6 print:block",
-            view === "preview" ? "grid-cols-1" : "lg:grid-cols-2"
-          )}
-        >
+        {view === null ? (
+          <EditorSkeleton />
+        ) : (
           <div
-            id="col-form"
             className={cn(
-              view === "edit"
-                ? `scroll-thin space-y-4 ${COL_HEIGHT} lg:overflow-y-auto print:hidden`
-                : "hidden print:hidden",
-              // min-w-0: sin esto el grid item se estira a su min-content
-              // en mobile y desborda el viewport (scroll horizontal de página).
-              "min-w-0"
-            )}
-          >
-            <ResumeForm data={data} onChange={setData} />
-          </div>
-
-          <div
-            id="col-preview"
-            className={cn(
-              // print:!h-auto / !overflow-visible: en impresión no rigen
-              // las clases lg: (el ancho de la ventana manda sobre el papel).
-              view === "preview"
-                ? `scroll-thin flex items-start justify-center ${COL_HEIGHT} lg:overflow-y-auto print:!h-auto print:!overflow-visible`
-                : `scroll-thin hidden lg:block print:block ${COL_HEIGHT} lg:overflow-y-auto print:!h-auto print:!overflow-visible`,
-              "min-w-0"
+              "grid gap-6 print:block",
+              view === "preview" ? "grid-cols-1" : "lg:grid-cols-2"
             )}
           >
             <div
+              id="col-form"
               className={cn(
-                "print:static lg:h-full",
-                view === "preview" ? "w-full max-w-[820px]" : ""
+                view === "edit"
+                  ? `scroll-thin space-y-4 ${COL_HEIGHT} lg:overflow-y-auto print:hidden`
+                  : "hidden print:hidden",
+                // min-w-0: sin esto el grid item se estira a su min-content
+                // en mobile y desborda el viewport (scroll horizontal de página).
+                "min-w-0"
               )}
             >
-              <ScaledPreview data={data} />
+              <ResumeForm data={data} onChange={handleFormChange} />
+            </div>
+
+            <div
+              id="col-preview"
+              className={cn(
+                // print:!h-auto / !overflow-visible: en impresión no rigen
+                // las clases lg: (el ancho de la ventana manda sobre el papel).
+                view === "preview"
+                  ? `scroll-thin flex items-start justify-center ${COL_HEIGHT} lg:overflow-y-auto print:!h-auto print:!overflow-visible`
+                  : `scroll-thin hidden lg:block print:block ${COL_HEIGHT} lg:overflow-y-auto print:!h-auto print:!overflow-visible`,
+                "min-w-0"
+              )}
+            >
+              <div
+                className={cn(
+                  "print:static lg:h-full",
+                  view === "preview" ? "w-full max-w-[820px]" : ""
+                )}
+              >
+                <ScaledPreview data={data} />
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
       <Dialog open={importOpen} onOpenChange={setImportOpen}>
@@ -756,7 +832,7 @@ export function EditorClient({ initialData }: EditorClientProps) {
       </Dialog>
 
       <Dialog open={templatesOpen} onOpenChange={setTemplatesOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Plantillas</DialogTitle>
             <DialogDescription>
@@ -765,18 +841,28 @@ export function EditorClient({ initialData }: EditorClientProps) {
           </DialogHeader>
 
           <div className="space-y-5">
-            <Field>
-              <FieldLabel htmlFor="template-title">
-                Nombre de la plantilla actual
-              </FieldLabel>
-              <Input
-                id="template-title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ej: Mi currículum"
-                maxLength={80}
-              />
-            </Field>
+            {activeId ? (
+              <Field>
+                <FieldLabel htmlFor="template-title">
+                  Nombre de la plantilla
+                </FieldLabel>
+                <Input
+                  id="template-title"
+                  value={title}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setTitle(value);
+                    persistLocalVersions(
+                      localVersions.map((v) =>
+                        v.id === activeId ? { ...v, title: value } : v
+                      )
+                    );
+                  }}
+                  placeholder="Ej: Mi currículum"
+                  maxLength={80}
+                />
+              </Field>
+            ) : null}
 
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -794,40 +880,35 @@ export function EditorClient({ initialData }: EditorClientProps) {
 
               {versions.length === 0 && (
                 <p className="text-sm text-muted-foreground">
-                  Todavía no guardaste plantillas. Al guardar tu CV se crea la
-                  primera.
+                  Creá una con el botón Nueva, o tocá una base y modificá algo:
+                  se crea sola.
                 </p>
               )}
 
               {versions.map((version) => (
                 <div
                   key={version.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 text-sm"
+                  className="flex items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 text-sm"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{version.title}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {version.isActive ? "Activa" : "Guardada"}
+                  <div className="flex items-center gap-3">
+                    <p className="truncate font-medium">
+                      {version.title || "Sin nombre"}
                     </p>
+                    {activeId === version.id ? (
+                      <span className="flex items-center gap-1">
+                        <Check className="size-3" aria-hidden="true" /> Activa
+                      </span>
+                    ) : null}
                   </div>
-                  <div className="flex flex-wrap items-center gap-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => loadVersion(version)}
-                    >
-                      Usar
-                    </Button>
-                    {!version.isActive && (
+                  <div className="flex items-center gap-1">
+                    {activeId === version.id ? null : (
                       <Button
                         type="button"
                         size="sm"
-                        variant="ghost"
-                        onClick={() => activateVersion(version)}
+                        variant="outline"
+                        onClick={() => loadVersion(version)}
                       >
-                        <Check className="size-3.5" aria-hidden="true" />
-                        Activa
+                        Usar
                       </Button>
                     )}
                     {confirmDelete === version.id ? (
@@ -875,11 +956,9 @@ export function EditorClient({ initialData }: EditorClientProps) {
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => {
-                    setData(FULLSTACK_TEMPLATE);
-                    setTemplatesOpen(false);
-                    toast.info("Plantilla Fullstack cargada.");
-                  }}
+                  onClick={() =>
+                    loadBase(FULLSTACK_TEMPLATE, "Plantilla Fullstack cargada.")
+                  }
                 >
                   Fullstack
                 </Button>
@@ -887,11 +966,9 @@ export function EditorClient({ initialData }: EditorClientProps) {
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => {
-                    setData(FRONTEND_TEMPLATE);
-                    setTemplatesOpen(false);
-                    toast.info("Plantilla Frontend cargada.");
-                  }}
+                  onClick={() =>
+                    loadBase(FRONTEND_TEMPLATE, "Plantilla Frontend cargada.")
+                  }
                 >
                   Frontend
                 </Button>
@@ -899,12 +976,9 @@ export function EditorClient({ initialData }: EditorClientProps) {
                   type="button"
                   size="sm"
                   variant="ghost"
-                  onClick={() => {
-                    setData(initialData);
-                    localStorage.removeItem(DRAFT_KEY);
-                    setTemplatesOpen(false);
-                    toast.info("Volviste al CV original.");
-                  }}
+                  onClick={() =>
+                    loadBase(initialData, "Volviste al CV original.")
+                  }
                 >
                   Original
                 </Button>
