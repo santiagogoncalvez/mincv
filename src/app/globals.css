@@ -92,6 +92,15 @@
   margin: 0;
 }
 
+/* Chrome móvil elimina los fondos de color al imprimir por defecto
+   (viñetas, puntos verdes, badges, cards). Fuerza conservarlos. */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
 /* Carrusel de pills: scroll sin barra visible. */
 .scroll-none {
   scrollbar-width: none;
